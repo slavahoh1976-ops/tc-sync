@@ -341,6 +341,10 @@
     text-transform:none; letter-spacing:0; color:var(--text); cursor:pointer; font-weight:500;}
 
   .hd-break{flex-basis:100%; height:0;}
+  .ver-btn{font:700 11px Consolas,monospace; padding:3px 8px; border-radius:6px; background:#131b2b; border:1px solid #283548; color:var(--muted); cursor:pointer;}
+  .ver-btn:hover{color:var(--text); border-color:var(--accent); background:#131b2b;}
+  .ver-btn.has-upd{color:#052e16; background:var(--green); border-color:var(--green); animation:verUpd 1.6s ease-in-out infinite;}
+  @keyframes verUpd{50%{box-shadow:0 0 0 5px rgba(143,209,139,.25);}}
   .vlogo{margin-left:auto; align-self:center; display:block; height:44px; width:auto; flex:none; user-select:none; -webkit-user-drag:none;}
   @media (max-width:700px){ .vlogo{display:none;} }
 
@@ -411,6 +415,7 @@
           <option>24</option><option selected>25</option>
           <option value="29.97">29.97 NDF</option><option>30</option>
         </select>
+        <button class="ver-btn" id="tcVer" type="button" title="Проверить обновления">v<span id="tcVerNo"></span></button>
       </div>
       <div class="row">
         <button class="btn-mini" id="btnSave">Save JSON</button>
@@ -430,9 +435,8 @@
   <div class="card grow">
     <div class="hdr">Входной аудиосигнал (LTC + Holdover)</div>
     <div class="row" style="margin:5px 0;">
-      <select class="grow" id="selDev">
-        <option>[0] Realtek Mic (ch:2)</option>
-        <option>[1] Line In (ch:2)</option>
+      <select class="grow" id="selDev" title="Звуковой вход, на который приходит LTC">
+        <option value="">Вход по умолчанию</option>
       </select>
       <select id="selCh">
         <option>L</option><option>R</option><option>MONO</option>
@@ -806,7 +810,10 @@
 
 <script>
 const APP_NAME = "Resolume_TC_Sync_PRO";
-const APP_VERSION = "4.5";
+const APP_VERSION = "4.6.0";
+const APP_REPO = "slavahoh1976-ops/tc-sync";
+// Настольная версия (Windows / Mac): оболочка даёт мост TC_NATIVE — OSC по UDP, ping, поиск Resolume, сохранение, обновление
+const NATIVE = !!window.TC_NATIVE;
 const APP_FILE_BASE = `${APP_NAME}_v${APP_VERSION}`;
 
 const $ = id => document.getElementById(id);
@@ -1007,6 +1014,120 @@ function formatDelta(ms){
   return { days, hh:Math.floor(rem/3600), mm:Math.floor((rem%3600)/60), ss:rem%60, totalSec };
 }
 
+/* ---------- LTC (SMPTE 12M) — декодер и генератор ----------
+   Сигнал biphase-mark: в начале каждого бита смена полярности, у «1» — ещё одна в середине.
+   80 бит на кадр, в конце синхрослово 0011 1111 1111 1101. Частота бита подстраивается сама,
+   поэтому декодер принимает 24 / 25 / 29.97 / 30 к/с и небольшую разбежку скорости. */
+const LTC_SYNC = [0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,1];
+
+class LtcDecoder {
+  constructor(sampleRate, onFrame){
+    this.sr = sampleRate;
+    this.onFrame = onFrame;
+    this.bitT = sampleRate / (25 * 80);   // длительность бита в сэмплах (уточняется на ходу)
+    this.sign = 0;
+    this.since = 0;                       // сэмплов с прошлой смены полярности
+    this.halfPending = false;             // ждём вторую половину «1»
+    this.bits = new Uint8Array(80);
+    this.nbits = 0;
+    this.peak = 0.01;
+    this.lastFrameSample = -1;
+    this.sampleNo = 0;
+    this.frameIntervals = [];
+    this.fps = 0;
+  }
+  pushBit(b){
+    this.bits.copyWithin(0, 1);
+    this.bits[79] = b;
+    if(this.nbits < 80) this.nbits++;
+    if(this.nbits < 80) return;
+    for(let i = 0; i < 16; i++) if(this.bits[64 + i] !== LTC_SYNC[i]) return;
+    const v = (from, n) => { let x = 0; for(let i = 0; i < n; i++) x |= this.bits[from + i] << i; return x; };
+    const ff = v(0,4) + 10*v(8,2), ss = v(16,4) + 10*v(24,3), mm = v(32,4) + 10*v(40,3), hh = v(48,4) + 10*v(56,2);
+    if(ff > 29 || ss > 59 || mm > 59 || hh > 23) return;
+    // частота кадров по расстоянию между кадрами
+    if(this.lastFrameSample >= 0){
+      const d = this.sampleNo - this.lastFrameSample;
+      this.frameIntervals.push(d);
+      if(this.frameIntervals.length > 12) this.frameIntervals.shift();
+      const avg = this.frameIntervals.reduce((a,b) => a + b, 0) / this.frameIntervals.length;
+      const f = this.sr / avg;
+      this.fps = [24, 25, 29.97, 30].reduce((best, c) => Math.abs(c - f) < Math.abs(best - f) ? c : best, 25);
+    }
+    this.lastFrameSample = this.sampleNo;
+    this.nbits = 0;
+    this.onFrame([hh, mm, ss, ff], { drop: !!this.bits[10], fps: this.fps });
+  }
+  edge(len){
+    const T = this.bitT;
+    if(len > T * 0.75 && len < T * 1.5){            // длинный интервал — бит «0»
+      if(this.halfPending){ this.halfPending = false; }   // сбой посреди «1» — начинаем заново
+      this.pushBit(0);
+      this.bitT = T * 0.9 + len * 0.1;
+    } else if(len >= T * 0.25 && len <= T * 0.75){    // короткий — половина «1»
+      if(this.halfPending){ this.halfPending = false; this.pushBit(1); }
+      else this.halfPending = true;
+      this.bitT = T * 0.9 + len * 2 * 0.1;
+    } else {
+      // вне диапазона — сигнал другой скорости: подстраиваемся грубо
+      this.halfPending = false;
+      this.nbits = 0;
+      if(len > 4 && len < this.sr / (20 * 80) * 1.5) this.bitT = this.bitT * 0.7 + len * 0.3;
+    }
+  }
+  process(buf){
+    // адаптивный порог: 10% от пикового уровня, с медленным спадом
+    for(let i = 0; i < buf.length; i++){
+      const x = buf[i], a = x < 0 ? -x : x;
+      if(a > this.peak) this.peak = a; else this.peak *= 0.99995;
+      const th = this.peak * 0.1;
+      this.since++;
+      this.sampleNo++;
+      let s = this.sign;
+      if(x > th) s = 1; else if(x < -th) s = -1;
+      if(s !== this.sign && s !== 0){
+        if(this.sign !== 0) this.edge(this.since);
+        this.sign = s;
+        this.since = 0;
+      }
+    }
+  }
+}
+
+// Генератор LTC — для самопроверки декодера (и при желании для выхода LTC)
+function ltcEncodeFrame(tc, fpsBase){
+  const [hh, mm, ss, ff] = tc, bits = new Array(80).fill(0);
+  const put = (from, n, val) => { for(let i = 0; i < n; i++) bits[from + i] = (val >> i) & 1; };
+  put(0, 4, ff % 10); put(8, 2, Math.floor(ff / 10));
+  put(16, 4, ss % 10); put(24, 3, Math.floor(ss / 10));
+  put(32, 4, mm % 10); put(40, 3, Math.floor(mm / 10));
+  put(48, 4, hh % 10); put(56, 2, Math.floor(hh / 10));
+  LTC_SYNC.forEach((b, i) => bits[64 + i] = b);
+  // бит чётности (27 для 25 к/с, иначе 59) — чтобы число нулей было чётным
+  const pIdx = Math.round(fpsBase) === 25 ? 59 : 27;
+  bits[pIdx] = 0;
+  if(bits.reduce((a, b) => a + (b ? 0 : 1), 0) % 2) bits[pIdx] = 1;
+  return bits;
+}
+function ltcGenerate(startTc, frames, fps, sampleRate, amp=0.5){
+  const base = Math.round(fps), spb = sampleRate / (fps * 80);
+  const out = new Float32Array(Math.ceil(frames * 80 * spb) + 16);
+  let level = amp, pos = 0, n = tcToFrames(startTc, base);
+  for(let k = 0; k < frames; k++){
+    const bits = ltcEncodeFrame(framesToTc(n + k, base), base);
+    for(const b of bits){
+      const end = pos + spb, mid = pos + spb / 2;
+      level = -level;                                   // переход в начале бита
+      for(let i = Math.round(pos); i < Math.round(end); i++){
+        if(b && i === Math.round(mid)) level = -level;  // у «1» — ещё один посередине
+        out[i] = level;
+      }
+      pos = end;
+    }
+  }
+  return out;
+}
+
 /* ---------- Лог и сообщения ---------- */
 const logEl = $('log');
 const logLines = [];
@@ -1025,6 +1146,12 @@ function toast(msg){
 }
 function lockedToast(){ toast("🔒 Show Lock: изменения запрещены"); }
 function download(fileName, blob){
+  if(NATIVE){
+    blob.text().then(txt => window.TC_NATIVE.save(fileName, txt.replace(/^\uFEFF/, fileName.endsWith(".csv") ? "\uFEFF" : "")))
+      .then(p => { if(p){ log("Сохранено: " + p); toast("Сохранено"); } })
+      .catch(e => { log("Не удалось сохранить: " + (e.message || e)); toast("Не удалось сохранить"); });
+    return;
+  }
   const doDl = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000); };
   doDl();
   blob.text().then(txt => askModal({title:"Файл: " + fileName,
@@ -1220,7 +1347,16 @@ function refreshTargetCombo(){
 function nameTaken(name, except){
   return name === "ALL" || name === "MULTI" || state.targets.some(t => t !== except && t.name === name);
 }
-function pingTarget(t){ t.ping = "OK " + (10 + Math.floor(Math.random()*40)) + "ms"; }
+// Ping: в программе — настоящий (системная команда ping), в браузере недоступен
+async function pingTarget(t){
+  if(!NATIVE){ t.ping = "только в программе"; return; }
+  t.ping = "…"; renderTargets();
+  try{
+    const r = await window.TC_NATIVE.ping(t.ip);
+    t.ping = r && r.ok ? "OK" + (r.ms !== null && r.ms !== undefined ? " " + r.ms + " мс" : "") : "нет ответа";
+  }catch(e){ t.ping = "ошибка"; }
+  renderTargets();
+}
 
 async function deleteTarget(t){
   if(isLocked()){ lockedToast(); return; }
@@ -1628,8 +1764,8 @@ $('sCancel').addEventListener('click', ()=> closeEditor());
 $('sDelete').addEventListener('click', ()=> deleteTarget(editingTarget));
 $('sPing').addEventListener('click', ()=>{
   if(!editingTarget) return;
-  pingTarget(editingTarget);
-  renderTargets(); toast("Ping: " + editingTarget.name);
+  const t = editingTarget;
+  pingTarget(t).then(()=> toast("Ping: " + t.name + " — " + t.ping));
 });
 
 /* ---------- Контекстное меню ---------- */
@@ -1674,7 +1810,7 @@ function openCueContextMenu(x, y, c){
 function openTargetContextMenu(x, y, t){
   const locked = isLocked();
   showContextMenu(x, y, [
-    {icon:"📡", label:"Ping", action:()=>{ pingTarget(t); renderTargets(); toast("Ping: " + t.name); }},
+    {icon:"📡", label:"Ping", action:()=>{ pingTarget(t).then(()=>toast("Ping: " + t.name + " — " + t.ping)); }},
     {icon:t.enabled?"⏸":"▶", label:t.enabled?"Выключить":"Включить", disabled: locked, action:()=> toggleTarget(t)},
     {icon:"✎", label:"Редактировать", disabled: locked, action:()=> openTargetEditor(t)},
     {sep:true},
@@ -1964,7 +2100,15 @@ $('btnPickAddCue').addEventListener('click', ()=>{
   openOscModal((chosenAddr, chosenVal)=>{ $('cAddr').value = chosenAddr; $('cVal').value = chosenVal; });
 });
 
-/* ---------- Отправка OSC (симуляция) ---------- */
+/* ---------- Отправка OSC ----------
+   В программе (Windows / Mac) пакеты уходят по UDP. В браузере отправить UDP нельзя — только запись в лог. */
+function oscOut(list){
+  if(!list.length) return;
+  if(!NATIVE) return;
+  window.TC_NATIVE.osc(list).then(r=>{
+    (r && r.errors || []).forEach(er => log("⚠ OSC не ушёл → " + er));
+  }).catch(e => log("⚠ OSC: " + (e.message || e)));
+}
 function testSingleCommand(targetName, addr, val){
   const dry = $('chkDry').checked;
   const dest = targetName === "ALL" ? state.targets.filter(t => t.enabled) : state.targets.filter(t => t.enabled && t.name === targetName);
@@ -1974,6 +2118,7 @@ function testSingleCommand(targetName, addr, val){
     if(dry) summary.push("[DRY] " + t.name + ": " + addr + "=" + val);
     else { t.sent++; packets++; summary.push("[" + t.name + "] " + addr + "=" + val); }
   });
+  if(!dry) oscOut(dest.map(t => ({name:t.name, ip:t.ip, port:t.port, addr, val})));
   renderTargets();
   log((dry ? "[DRY RUN] " : "") + "TEST CMD '" + (editingCue ? editingCue.name : "?") + "' (пакетов: " + packets + "): " + summary.join(" | "));
   toast("Тест команды: " + addr);
@@ -2050,14 +2195,15 @@ function sendMacro(addresses, values, targetName, cueName, onlyPc, cueForMark){
   const cmds = parseMacroToCommands(addresses, values, targetName);
   if(!cmds.length) return 0;
   const dry = $('chkDry').checked;
-  let packets = 0; const summary = [];
+  let packets = 0; const summary = [], out = [];
   cmds.forEach(cmd=>{
     const dest = state.targets.filter(t => t.enabled && (cmd.target === "ALL" || t.name === cmd.target) && (!onlyPc || t.name === onlyPc));
     if(!dest.length) return;
     if(dry){ summary.push("[" + dest.map(d => d.name).join(",") + "] " + cmd.addr + "=" + cmd.val); return; }
-    dest.forEach(t => { t.sent++; packets++; summary.push("[" + t.name + "] " + cmd.addr + "=" + cmd.val); });
+    dest.forEach(t => { t.sent++; packets++; summary.push("[" + t.name + "] " + cmd.addr + "=" + cmd.val); out.push({name:t.name, ip:t.ip, port:t.port, addr:cmd.addr, val:cmd.val}); });
   });
   if(!summary.length) return 0;
+  oscOut(out);
   renderTargets();
   log((dry ? "[DRY RUN] " : "") + "OSC '" + cueName + "' (пакетов: " + packets + "): " + summary.join(" | "));
   if(cueForMark){
@@ -2104,45 +2250,165 @@ $('btnTestAll').addEventListener('click', async ()=>{
   toast("Тест OSC отправлен");
 });
 $('btnBlackout').addEventListener('click', ()=>{ sendMacro("/composition/disconnectall", "1", "ALL", "BLACKOUT"); toast("BLACKOUT"); });
-$('btnPing').addEventListener('click', ()=>{ state.targets.forEach(pingTarget); renderTargets(); log("Ping завершён (симуляция)"); });
-
-$('btnScanResolume').addEventListener('click', ()=>{
-  if(isLocked()){ lockedToast(); return; }
-  toast("Сканирование сети...");
-  log("Поиск Resolume в локальной сети... (симуляция)");
-  setTimeout(()=>{
-    const localIp = "127.0.0.1";
-    if(!state.targets.some(t => t.ip === localIp && t.port === 7000)){
-      let name = "Resolume (найден)", k = 2;
-      while(nameTaken(name, null)) name = "Resolume (найден " + (k++) + ")";
-      pushHistory("найден Resolume");
-      state.targets.push({name, ip:localIp, port:7000, offset:0, enabled:true, ping:"OK", sent:0});
-      renderTargets();
-      log("Найден Resolume: " + localIp + ":7000");
-      toast("Resolume найден: " + localIp + ":7000");
-    } else {
-      log("Resolume уже в списке: " + localIp + ":7000");
-      toast("Resolume уже добавлен");
-    }
-  }, 600);
+$('btnPing').addEventListener('click', async ()=>{
+  if(!NATIVE){ state.targets.forEach(t => t.ping = "только в программе"); renderTargets(); toast("Ping работает в программе для Windows / Mac"); return; }
+  toast("Ping…");
+  await Promise.all(state.targets.map(pingTarget));
+  log("Ping: " + state.targets.map(t => t.name + " — " + t.ping).join(" · "));
 });
 
-/* ---------- Аудио (симуляция) ---------- */
+// Поиск Resolume: у Arena / Avenue 7 есть веб-сервер (Настройки → Webserver, порт 8080) — по нему программа находит
+// компьютеры с Resolume в локальной сети и добавляет их в серверы (OSC-порт 7000, его можно поменять).
+$('btnScanResolume').addEventListener('click', async (e)=>{
+  if(isLocked()){ lockedToast(); return; }
+  if(!NATIVE){ toast("Поиск в сети работает в программе для Windows / Mac"); log("Поиск Resolume в сети доступен только в программе (браузер не умеет опрашивать сеть)."); return; }
+  const btn = e.currentTarget; btn.disabled = true; const label = btn.textContent; btn.textContent = "🔍 Ищу…";
+  log("Поиск Resolume в локальной сети (веб-сервер Resolume, порт 8080)…");
+  try{
+    const r = await window.TC_NATIVE.scan({port:8080});
+    log("Проверено адресов: " + r.checked + (r.nets.length ? " (сети: " + r.nets.join(", ") + ")" : "") + ", найдено: " + r.found.length);
+    const fresh = r.found.filter(f => !state.targets.some(t => t.ip === f.ip || (f.ip === "127.0.0.1" && t.ip === "localhost")));
+    r.found.forEach(f => log("   • " + f.ip + " — " + f.product + (fresh.includes(f) ? " (добавлен)" : " (уже в списке)")));
+    if(fresh.length){
+      pushHistory("найден Resolume (" + fresh.length + ")");
+      fresh.forEach(f=>{
+        let name = (f.ip === "127.0.0.1" ? "Этот ПК" : f.ip) + " — " + (f.product.split(" ")[0] || "Resolume"), k = 2;
+        while(nameTaken(name, null)) name = name.replace(/ \(\d+\)$/, "") + " (" + (k++) + ")";
+        state.targets.push({name, ip:f.ip, port:7000, offset:0, enabled:true, ping:"OK", sent:0});
+      });
+      renderTargets();
+      toast("Найдено Resolume: " + r.found.length + ", добавлено: " + fresh.length);
+      log("OSC-порт новых серверов — 7000. В Resolume включите: Настройки → OSC → OSC Input, порт 7000.");
+    } else toast(r.found.length ? "Все найденные Resolume уже в списке" : "Resolume не найден");
+    if(!r.found.length) log("Не найдено. Проверьте в Resolume: Настройки → Webserver (порт 8080) включён; компьютеры в одной сети.");
+  }catch(err){ log("Ошибка поиска: " + (err.message || err)); toast("Ошибка поиска"); }
+  btn.disabled = false; btn.textContent = label;
+});
+
+/* ---------- Аудиовход LTC ----------
+   Звук с выбранного входа → декодер LTC (канал L / R / сумма). В программе работает всегда;
+   в браузере — если он дал доступ к микрофону, иначе включается симуляция LTC от часов ПК. */
+const audio = { ctx:null, stream:null, node:null, src:null, dec:null, lastFrameAt:0, sim:false, level:-60, fps:0, frames:0 };
+async function refreshAudioDevices(ask){
+  const sel = $('selDev'), cur = sel.value;
+  let list = [];
+  try{
+    if(ask && navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+      if(NATIVE) await window.TC_NATIVE.micAccess();
+      const st = await navigator.mediaDevices.getUserMedia({audio:true}); st.getTracks().forEach(t => t.stop());
+    }
+    list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput" && d.deviceId !== "communications");
+  }catch(e){ /* нет доступа — останется «по умолчанию» */ }
+  sel.innerHTML = "";
+  const def = document.createElement('option'); def.value = ""; def.textContent = "Вход по умолчанию"; sel.appendChild(def);
+  list.filter(d => d.deviceId !== "default").forEach((d, i)=>{
+    const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || ("Аудиовход " + (i+1)); sel.appendChild(o);
+  });
+  let want = cur;
+  if(!want){ try{ want = localStorage.getItem('tcsync.audioDev') || ""; }catch(e){} }
+  if([...sel.options].some(o => o.value === want)) sel.value = want;
+  try{ const ch = localStorage.getItem('tcsync.audioCh'); if(ch) $('selCh').value = ch; }catch(e){}
+  return list.length;
+}
+function onLtcFrame(tc, info){
+  state.extTc = tc;
+  audio.lastFrameAt = performance.now();
+  audio.fps = info.fps;
+  audio.frames++;
+}
+async function startAudio(){
+  const devId = $('selDev').value;
+  try{
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("нет доступа к звуку");
+    if(NATIVE && !(await window.TC_NATIVE.micAccess())) throw new Error("нет разрешения на микрофон (Системные настройки → Защита и безопасность → Микрофон)");
+    audio.stream = await navigator.mediaDevices.getUserMedia({audio:{
+      deviceId: devId ? {exact: devId} : undefined, channelCount: {ideal: 2},
+      echoCancellation: false, noiseSuppression: false, autoGainControl: false }});
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audio.ctx = new AC({latencyHint: "interactive"});
+    await audio.ctx.resume();
+    audio.src = audio.ctx.createMediaStreamSource(audio.stream);
+    audio.node = audio.ctx.createScriptProcessor(1024, 2, 1);
+    audio.dec = new LtcDecoder(audio.ctx.sampleRate, onLtcFrame);
+    audio.frames = 0; audio.lastFrameAt = 0;
+    let mix = new Float32Array(1024);
+    audio.node.onaudioprocess = e => {
+      const ib = e.inputBuffer, ch = $('selCh').value;
+      const L = ib.getChannelData(0), R = ib.numberOfChannels > 1 ? ib.getChannelData(1) : L;
+      let buf = L;
+      if(ch === "R") buf = R;
+      else if(ch === "MONO"){ if(mix.length !== L.length) mix = new Float32Array(L.length); for(let i = 0; i < L.length; i++) mix[i] = (L[i] + R[i]) * 0.5; buf = mix; }
+      let sum = 0; for(let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+      audio.level = Math.max(-60, Math.min(0, 10 * Math.log10(sum / buf.length + 1e-12)));
+      audio.dec.process(buf);
+    };
+    audio.src.connect(audio.node);
+    const mute = audio.ctx.createGain(); mute.gain.value = 0;   // звук никуда не выводим
+    audio.node.connect(mute); mute.connect(audio.ctx.destination);
+    audio.sim = false;
+    try{ localStorage.setItem('tcsync.audioDev', devId); }catch(e){}
+    const opt = $('selDev').selectedOptions[0];
+    log("Аудиовход: " + (opt ? opt.textContent : "по умолчанию") + " · " + audio.ctx.sampleRate + " Гц · канал " + $('selCh').value);
+    if($('selDev').options.length < 2) refreshAudioDevices(false);
+    return true;
+  }catch(e){
+    stopAudio();
+    if(NATIVE){ log("Аудиовход не открылся: " + (e.message || e.name || e)); toast("Аудиовход не открылся"); return false; }
+    audio.sim = true;
+    log("В браузере аудиовход недоступен (" + (e.message || e.name || e) + ") — включена симуляция LTC от часов ПК.");
+    return true;
+  }
+}
+function stopAudio(){
+  try{ if(audio.node){ audio.node.onaudioprocess = null; audio.node.disconnect(); } }catch(e){}
+  try{ if(audio.src) audio.src.disconnect(); }catch(e){}
+  try{ if(audio.stream) audio.stream.getTracks().forEach(t => t.stop()); }catch(e){}
+  try{ if(audio.ctx) audio.ctx.close(); }catch(e){}
+  Object.assign(audio, {ctx:null, stream:null, node:null, src:null, dec:null, sim:false, lastFrameAt:0});
+}
+function ltcLive(now){
+  if(!state.audioRunning) return false;
+  if(audio.sim) return true;
+  return audio.lastFrameAt > 0 && now - audio.lastFrameAt < (1000 / (audio.fps || state.fps)) * 3 + 40;
+}
+
 let vuDb = -60;
 const vuFill = $('vuFill'), vuLabel = $('vuLabel');
 setInterval(()=>{
-  vuDb = state.audioRunning ? Math.max(-60, Math.min(0, vuDb + (Math.random()*8 - 4))) : Math.max(-60, vuDb - 2);
+  if(state.audioRunning && audio.sim) vuDb = Math.max(-60, Math.min(0, vuDb + (Math.random()*8 - 4)));
+  else if(state.audioRunning) vuDb = Math.max(audio.level, vuDb - 3);   // быстрый подъём, плавный спад
+  else vuDb = Math.max(-60, vuDb - 2);
   vuFill.style.width = ((vuDb + 60) / 60) * 100 + "%";
   vuLabel.textContent = vuDb.toFixed(1) + " dB";
-}, 120);
+}, 80);
 
-$('btnAudio').addEventListener('click', (e)=>{
-  const btn = e.currentTarget;
-  state.audioRunning = !state.audioRunning;
-  if(state.audioRunning){ btn.textContent = "■ Стоп"; btn.className = "btn-warn"; log("Аудиовход запущен (симуляция LTC)"); }
-  else { btn.textContent = "▶ Слушать"; btn.className = "btn-accent"; log("Аудиовход остановлен."); }
+function setAudioBtn(on){
+  const btn = $('btnAudio');
+  btn.textContent = on ? "■ Стоп" : "▶ Слушать";
+  btn.className = on ? "btn-warn" : "btn-accent";
+}
+$('btnAudio').addEventListener('click', async ()=>{
+  if(state.audioRunning){
+    state.audioRunning = false; stopAudio(); setAudioBtn(false); log("Аудиовход остановлен.");
+    return;
+  }
+  $('btnAudio').disabled = true;
+  const ok = await startAudio();
+  $('btnAudio').disabled = false;
+  state.audioRunning = ok; setAudioBtn(ok);
+  if(ok && !$('rbExt').checked) toast("Таймкод по LTC: выберите «ВНЕШНИЙ (LTC)»");
 });
-$('btnRefreshDevices').addEventListener('click', ()=>{ log("Обновление списка аудиоустройств..."); toast("Устройства обновлены"); });
+$('selDev').addEventListener('change', async ()=>{
+  if(!state.audioRunning || audio.sim) return;
+  stopAudio();
+  const ok = await startAudio();
+  state.audioRunning = ok; setAudioBtn(ok);
+});
+$('selCh').addEventListener('change', ()=>{ try{ localStorage.setItem('tcsync.audioCh', $('selCh').value); }catch(e){} log("Канал LTC: " + $('selCh').value); });
+$('btnRefreshDevices').addEventListener('click', async ()=>{
+  const n = await refreshAudioDevices(true);
+  log("Аудиовходов найдено: " + n); toast(n ? "Аудиовходов: " + n : "Аудиовходы недоступны");
+});
 
 function resetTcRuntime(){
   state.prevActiveFrame = null;
@@ -2192,8 +2458,8 @@ function updateDisplays(now, intTc, extTcArr, extLive, extHold){
 
   const extStatus = $('extStatus'), extMain = $('extTcMain');
   if(extHold){ extStatus.textContent = "Holdover (инерция LTC)"; extStatus.className = "tc-status yellow"; extMain.style.color = "var(--yellow)"; }
-  else if(extLive){ extStatus.textContent = "Сигнал LTC OK"; extStatus.className = "tc-status green"; extMain.style.color = "var(--accent)"; }
-  else { extStatus.textContent = "Нет сигнала"; extStatus.className = "tc-status red"; extMain.style.color = "#7b8698"; }
+  else if(extLive){ extStatus.textContent = audio.sim ? "Симуляция LTC (браузер)" : "LTC OK · " + (audio.fps || "?") + " fps" + (audio.fps && Math.round(audio.fps) !== tcBase() ? " ≠ проект " + state.fps : ""); extStatus.className = "tc-status green"; extMain.style.color = "var(--accent)"; }
+  else { extStatus.textContent = state.audioRunning ? "Слушаю — LTC нет" : "Нет сигнала"; extStatus.className = "tc-status red"; extMain.style.color = "#7b8698"; }
 
   if(now - lastCountdownUpdate > 200 || !state.nextCue){
     lastCountdownUpdate = now;
@@ -2224,11 +2490,11 @@ function tick(){
   if(state.intRunning) state.intSeconds = (state.intSeconds + dt) % (24*3600);
   const intTc = framesToTc(Math.floor(state.intSeconds * state.fps + 1e-6), base);
 
-  const extLive = state.audioRunning;
+  const extLive = ltcLive(now);
   let extTcArr = state.extTc, extHold = false;
   if(extLive){
-    extTcArr = framesToTc(Math.floor((Date.now()/1000) * state.fps), base);  // симуляция: LTC = часы
-    state.extTc = extTcArr;
+    if(audio.sim) state.extTc = framesToTc(Math.floor((Date.now()/1000) * state.fps), base);  // симуляция: LTC = часы
+    extTcArr = state.extTc;
     state.holdFrames = tcToFrames(extTcArr, base);
     state.lastRealTime = now;
   } else if(state.lastRealTime > 0 && $('chkHold').checked){
@@ -2458,6 +2724,86 @@ $('btnImp').addEventListener('click', ()=>{
   inp.click();
 });
 
+/* ---------- Обновление (как в «Генераторе масок» и ProStage Timer) ---------- */
+let updInfo = null, updAsked = false, updBusy = false;
+function isNewer(a, b){
+  const pa = String(a).split(".").map(Number), pb = String(b).split(".").map(Number);
+  for(let i = 0; i < Math.max(pa.length, pb.length); i++){ const x = pa[i] || 0, y = pb[i] || 0; if(x !== y) return x > y; }
+  return false;
+}
+function verUi(){
+  const b = $('tcVer');
+  $('tcVerNo').textContent = APP_VERSION;
+  b.classList.toggle('has-upd', !!updInfo);
+  b.title = updInfo ? "Доступна версия " + updInfo.ver + " — нажмите, чтобы обновить" : "Версия " + APP_VERSION + " — нажмите, чтобы проверить обновления";
+}
+async function fetchUpd(){
+  const r = await fetch("https://api.github.com/repos/" + APP_REPO + "/releases/latest", { headers:{ Accept:"application/vnd.github+json" }, cache:"no-store" });
+  if(!r.ok) throw new Error("GitHub ответил " + r.status);
+  const j = await r.json(), ver = String(j.tag_name || "").replace(/^v/i, "");
+  if(!isNewer(ver, APP_VERSION)) return null;
+  const kind = NATIVE ? await window.TC_NATIVE.updateKind() : "web";
+  const pick = re => (j.assets || []).find(a => re.test(a.name));
+  const a = kind === "setup" ? pick(/^TC-Sync-Setup-.*\.exe$/) : kind === "portable" ? pick(/^TC-Sync-Portable-.*\.exe$/) : kind === "mac" ? (pick(/^TC-Sync-Mac-.*\.zip$/) || pick(/^TC-Sync-Mac-.*\.dmg$/)) : null;
+  return { ver, kind, url: a ? a.browser_download_url : "", name: a ? a.name : "", sha256: a && /^sha256:/.test(a.digest || "") ? a.digest.slice(7) : "",
+           page: "https://slavahoh1976-ops.github.io/tc-sync/download/" };
+}
+function showRunning(){ return state.intRunning || ltcLive(performance.now()); }
+async function askUpdate(){
+  const u = updInfo; if(!u) return;
+  const how = u.kind === "web" ? "Откроется страница загрузки новой версии." : (u.kind === "mac" && /\.dmg$/.test(u.name)) ? "Новая версия скачается и откроется — перетащите программу в «Программы»." : "Программа скачает новую версию, установит её и перезапустится. Проект сохраните заранее (Save JSON).";
+  const run = showRunning() ? "\n\nСейчас идёт таймкод — лучше обновиться после шоу." : "";
+  const v = await askModal({ title:"Доступна версия " + u.ver, text:"У вас " + APP_VERSION + ".\n" + how + run,
+    buttons:[{label:"Позже", value:false}, {label:"Обновить", value:true, cls:"btn-accent", def:true}] });
+  if(v !== true){ try{ localStorage.setItem("tcsync.updLater", u.ver + "|" + new Date().toDateString()); }catch(e){} return; }
+  runUpdate();
+}
+async function checkUpdate(manual, startup){
+  if(manual) toast("Проверяю обновления…");
+  try{ updInfo = await fetchUpd(); }catch(e){ if(manual) toast("Не удалось проверить обновления"); if(manual) log("Обновления: " + (e.message || e)); return; }
+  verUi();
+  if(!updInfo){ if(manual) toast("Установлена последняя версия — " + APP_VERSION); return; }
+  log("Доступна новая версия " + updInfo.ver + " — кнопка версии мигает.");
+  let later = ""; try{ later = localStorage.getItem("tcsync.updLater") || ""; }catch(e){}
+  if(manual || (startup && !updAsked && !showRunning() && later !== updInfo.ver + "|" + new Date().toDateString())){ updAsked = true; askUpdate(); }
+}
+async function runUpdate(){
+  const u = updInfo; if(!u || updBusy) return;
+  if(!NATIVE || !u.name){ window.open(u.page, "_blank"); return; }
+  updBusy = true;
+  const b = $('tcVer'); b.disabled = true;
+  window.TC_NATIVE.onUpdateProgress(p => { $('tcVerNo').textContent = p >= 0 ? "скачиваю " + Math.round(p * 100) + "%" : "скачиваю…"; });
+  try{
+    const res = await window.TC_NATIVE.update({ url:u.url, name:u.name, sha256:u.sha256 });
+    if(res === "mac-dmg") toast("Открыт DMG — перетащите программу в «Программы»");
+    else if(res === "mac-manual"){ updBusy = false; b.disabled = false; verUi(); toast("Новая версия открыта в Finder — перетащите её в «Программы» с заменой"); }
+    else toast("Устанавливаю, программа перезапустится…");
+  }catch(e){ updBusy = false; b.disabled = false; verUi(); log("Обновление не удалось: " + (e.message || e)); toast("Обновление не удалось"); }
+}
+$('tcVer').addEventListener('click', ()=> updInfo ? askUpdate() : checkUpdate(true));
+
+/* ---------- Самопроверка сборки (вызывает оболочка при TC_SELFTEST) ---------- */
+window.tcSelfTestLtc = () => {
+  const res = {};
+  for(const fps of [25, 30]){
+    const sig = ltcGenerate([1,2,3,4], 30, fps, 48000);
+    let last = null, n = 0;
+    const d = new LtcDecoder(48000, tc => { last = tc; n++; });
+    for(let i = 0; i < sig.length; i += 1024) d.process(sig.subarray(i, i + 1024));
+    res[fps] = { frames:n, last: last ? tcToStr(last) : null, fps: d.fps };
+  }
+  return res;
+};
+window.tcSelfTestOsc = (port) => {
+  const t = {name:"SELFTEST", ip:"127.0.0.1", port, offset:0, enabled:true, ping:"—", sent:0};
+  state.targets.push(t);
+  $('chkDry').checked = false;
+  sendMacro("SELFTEST: /composition/columns/2/connect = 1; SELFTEST: /composition/layers/1/video/opacity/values = 0.5", "1", "ALL", "SELFTEST");
+  state.targets.splice(state.targets.indexOf(t), 1);
+  renderTargets();
+  return t.sent;
+};
+
 /* ---------- Запуск ---------- */
 bindStepper("oscLayer", "oscLayerUp", "oscLayerDown", 1, 255);
 bindStepper("oscColumnClip", "oscColumnClipUp", "oscColumnClipDown", 1, 255);
@@ -2468,7 +2814,19 @@ renderCues();
 closeEditor();
 updateHistoryButtons();
 defaultDtState();
-log(`PRO v${APP_VERSION} готов. По умолчанию 25 FPS. Отправка OSC и LTC в браузере — симуляция.`);
+verUi();
+refreshAudioDevices(false);
+if(navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', ()=> refreshAudioDevices(false));
+if(NATIVE){
+  document.body.classList.add('native');
+  log(`Resolume TC Sync PRO ${APP_VERSION} готов. OSC уходит по сети, LTC — со звукового входа.`);
+} else {
+  log(`Resolume TC Sync PRO ${APP_VERSION} (браузер). Отправка OSC по сети, Ping и поиск Resolume работают в программе для Windows / Mac.`);
+}
+if(NATIVE || location.protocol === "file:"){
+  setTimeout(()=> checkUpdate(false, true), 4000);
+  setInterval(()=> checkUpdate(false, false), 15 * 60 * 1000);
+}
 requestAnimationFrame(frame);
 </script>
 </body>

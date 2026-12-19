@@ -1,0 +1,100 @@
+{
+  "name": "tc-sync",
+  "productName": "Resolume TC Sync PRO",
+  "version": "4.6.0",
+  "description": "Resolume TC Sync PRO — запуск пресетов Resolume по таймкоду LTC и времени ПК",
+  "author": "VIDEO LAND",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable --x64 --publish never",
+    "dist:mac": "electron-builder --mac dir --universal --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "io.github.slavahoh1976-ops.tc-sync",
+    "productName": "Resolume TC Sync PRO",
+    "copyright": "© 2026 VIDEO LAND",
+    "electronLanguages": [
+      "ru",
+      "en-US"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "web/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "executableName": "TC-Sync",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Resolume TC Sync PRO",
+      "uninstallDisplayName": "Resolume TC Sync PRO",
+      "installerLanguages": [
+        "ru_RU"
+      ],
+      "language": "1049",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "TC-Sync-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "TC-Sync-Portable-${version}.exe"
+    },
+    "mac": {
+      "icon": "build/icon.icns",
+      "category": "public.app-category.video",
+      "minimumSystemVersion": "10.14",
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "darkModeSupport": true,
+      "extendInfo": {
+        "NSHighResolutionCapable": true,
+        "NSMicrophoneUsageDescription": "Resolume TC Sync PRO принимает таймкод LTC со звукового входа."
+      }
+    }
+  }
+}
