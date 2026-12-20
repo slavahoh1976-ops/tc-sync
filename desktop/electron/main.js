@@ -4,7 +4,13 @@
 //   • Ping серверов и поиск Resolume в локальной сети (через его веб-сервер, порт 8080);
 //   • сохранение JSON / CSV через обычное окно «Сохранить»;
 //   • доступ к звуковой карте для приёма LTC (Mac спрашивает разрешение на микрофон);
-//   • автообновление с GitHub (Windows с установкой и без, Mac из ZIP), файл сверяется по SHA-256.
+//   • автообновление с GitHub (Windows с установкой и без, Mac из ZIP), файл сверяется по SHA-256;
+//   • 5.0.2: обновление «только программы» — скачивается index.html новой версии и кладётся в папку данных,
+//     а сама оболочка (TC-Sync.exe) не меняется. Антивирусы (Касперский) узнают программу по exe-файлу,
+//     поэтому разрешение на микрофон после такого обновления сохраняется.
+//     ВАЖНО: если меняется оболочка (main.js / preload.js / версия Electron) так, что новой странице нужны её новые
+//     возможности, — увеличьте SHELL_API здесь и <meta name="tc-shell"> в index.html: тогда старые оболочки
+//     поставят полный установщик, а не одну страницу.
 "use strict";
 const { app, BrowserWindow, Menu, session, shell, ipcMain, net, dialog, powerSaveBlocker, systemPreferences } = require("electron");
 const path = require("path");
@@ -18,6 +24,31 @@ const MAC = process.platform === "darwin";
 const WIN = process.platform === "win32";
 const REPO = "slavahoh1976-ops/tc-sync";
 const FILE_BASE = "TC-Sync";
+const SHELL_API = 1;   // уровень возможностей оболочки (см. выше)
+const uiDir = () => path.join(app.getPath("userData"), "ui");
+function htmlInfo(txt) {
+  const v = (String(txt).match(/const APP_VERSION = "([\d.]+)"/) || [])[1] || "";
+  const sh = +((String(txt).match(/<meta name="tc-shell" content="(\d+)"/) || [])[1] || 1);
+  return { v, sh };
+}
+function verNewer(a, b) {
+  const pa = String(a).split(".").map(Number), pb = String(b).split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const x = pa[i] || 0, y = pb[i] || 0; if (x !== y) return x > y; }
+  return false;
+}
+// какую страницу открыть: скачанную (если новее встроенной и подходит этой оболочке) или встроенную
+function pickIndex() {
+  const fs = require("fs");
+  if (process.env.TC_SELFTEST) return INDEX;
+  try {
+    const f = path.join(uiDir(), "index.html");
+    if (!fs.existsSync(f)) return INDEX;
+    const u = htmlInfo(fs.readFileSync(f, "utf8")), b = htmlInfo(fs.readFileSync(INDEX, "utf8"));
+    if (u.v && u.sh <= SHELL_API && verNewer(u.v, b.v)) return f;
+    try { fs.unlinkSync(f); } catch (x) { /* не удалось — не страшно */ }   // встроенная новее — старую убираем
+  } catch (x) { /* читаем встроенную */ }
+  return INDEX;
+}
 
 // Самопроверка сборки: звуковой вход проверяется на тестовом звуковом устройстве Chromium (тон)
 if (process.env.TC_SELFTEST) {
@@ -157,7 +188,7 @@ function createMain() {
     return { action: "deny" };
   });
   main.on("closed", () => { main = null; app.quit(); });
-  main.loadFile(INDEX);
+  main.loadFile(pickIndex());
   if (process.env.TC_SELFTEST) selftest(process.env.TC_SELFTEST);
 }
 
@@ -295,6 +326,25 @@ async function macInstallZip(zip) {
   setTimeout(() => app.quit(), 400);
   return "mac";
 }
+// обновление только страницы программы (exe не меняется — антивирус не переспрашивает)
+// → "ui" — готово, окно перезагружается; "shell" — новой версии нужна новая оболочка (ставим полный установщик)
+ipcMain.handle("tc-ui-update", async (e, u) => {
+  const fs = require("fs"), os = require("os");
+  const name = String(u && u.name || ""), url = String(u && u.url || "");
+  if (!url.startsWith("https://github.com/" + REPO + "/releases/download/") || !/^TC-Sync-Web-[\d.]+\.html$/.test(name)) throw new Error("неверная ссылка обновления");
+  const prog = (p) => { try { e.sender.send("tc-update-progress", p); } catch (x) { /* окно закрыто */ } };
+  const f = await download(url, path.join(os.tmpdir(), name), prog);
+  await checkSha(f, u.sha256);
+  const txt = fs.readFileSync(f, "utf8"), info = htmlInfo(txt);
+  try { fs.unlinkSync(f); } catch (x) { /* уже нет */ }
+  if (!info.v || !/<html/i.test(txt)) throw new Error("скачанный файл не похож на программу");
+  if (info.sh > SHELL_API) return "shell";
+  fs.mkdirSync(uiDir(), { recursive: true });
+  const dst = path.join(uiDir(), "index.html");
+  fs.writeFileSync(dst + ".tmp", txt); fs.renameSync(dst + ".tmp", dst);
+  setTimeout(() => { if (main) main.loadFile(dst); }, 400);
+  return "ui";
+});
 ipcMain.handle("tc-update", async (e, u) => {
   const { spawn } = require("child_process"), os = require("os");
   const name = String(u && u.name || "").replace(/[\\/:*?"<>|]/g, "_"), url = String(u && u.url || "");

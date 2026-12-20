@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
+<meta name="tc-shell" content="1"><!-- какая оболочка нужна этой странице (см. desktop/electron/main.js, SHELL_API) -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Resolume TC Sync PRO</title>
 <meta name="claude:search" content="Тёмный пульт для синхронизации Resolume по таймкоду LTC и по часам ПК. Трек-лист пресетов с OSC-командами для нескольких серверов, отсчёт до следующего пресета, GO и BLACKOUT. Похоже на show control / cue list для видеосерверов.">
@@ -943,7 +944,7 @@
 
 <script>
 const APP_NAME = "Resolume_TC_Sync_PRO";
-const APP_VERSION = "5.0.1";
+const APP_VERSION = "5.0.2";
 const APP_REPO = "slavahoh1976-ops/tc-sync";
 // Настольная версия (Windows / Mac): оболочка даёт мост TC_NATIVE — OSC по UDP, ping, поиск Resolume, сохранение, обновление
 const NATIVE = !!window.TC_NATIVE;
@@ -3141,13 +3142,17 @@ async function fetchUpd(){
   const kind = NATIVE ? await window.TC_NATIVE.updateKind() : "web";
   const pick = re => (j.assets || []).find(a => re.test(a.name));
   const a = kind === "setup" ? pick(/^TC-Sync-Setup-.*\.exe$/) : kind === "portable" ? pick(/^TC-Sync-Portable-.*\.exe$/) : kind === "mac" ? (pick(/^TC-Sync-Mac-.*\.zip$/) || pick(/^TC-Sync-Mac-.*\.dmg$/)) : null;
-  return { ver, kind, url: a ? a.browser_download_url : "", name: a ? a.name : "", sha256: a && /^sha256:/.test(a.digest || "") ? a.digest.slice(7) : "",
+  const sha = x => x && /^sha256:/.test(x.digest || "") ? x.digest.slice(7) : "";
+  // сначала — обновление одной страницы: exe не меняется, антивирус не переспрашивает
+  const w = NATIVE && window.TC_NATIVE.uiUpdate ? pick(/^TC-Sync-Web-.*\.html$/) : null;
+  const ui = w ? { url: w.browser_download_url, name: w.name, sha256: sha(w) } : null;
+  return { ver, kind, ui, url: a ? a.browser_download_url : "", name: a ? a.name : "", sha256: sha(a),
            page: "https://slavahoh1976-ops.github.io/tc-sync/download/" };
 }
 function showRunning(){ return state.intRunning || ltcLive(performance.now()); }
 async function askUpdate(){
   const u = updInfo; if(!u) return;
-  const how = u.kind === "web" ? "Откроется страница загрузки новой версии." : (u.kind === "mac" && /\.dmg$/.test(u.name)) ? "Новая версия скачается и откроется — перетащите программу в «Программы»." : "Программа скачает новую версию, установит её и перезапустится. Проект сохраните заранее (Save JSON).";
+  const how = u.kind === "web" ? "Откроется страница загрузки новой версии." : u.ui ? "Программа загрузит новую версию и перезапустит окно — несколько секунд. Касперский и другие антивирусы не попросят разрешение заново. Проект сохранится." : (u.kind === "mac" && /\.dmg$/.test(u.name)) ? "Новая версия скачается и откроется — перетащите программу в «Программы»." : "Программа скачает новую версию, установит её и перезапустится. Проект сохраните заранее (Save JSON).";
   const run = showRunning() ? "\n\nСейчас идёт таймкод — лучше обновиться после шоу." : "";
   const v = await askModal({ title:"Доступна версия " + u.ver, text:"У вас " + APP_VERSION + ".\n" + how + run,
     buttons:[{label:"Позже", value:false}, {label:"Обновить", value:true, cls:"btn-accent", def:true}] });
@@ -3167,9 +3172,19 @@ async function checkUpdate(manual, startup){
 }
 async function runUpdate(){
   const u = updInfo; if(!u || updBusy) return;
-  if(!NATIVE || !u.name){ window.open(u.page, "_blank"); return; }
+  if(!NATIVE || (!u.name && !u.ui)){ window.open(u.page, "_blank"); return; }
   updBusy = true;
   const b = $('tcVer'); b.disabled = true; b.classList.add('busy');
+  if(u.ui){
+    window.TC_NATIVE.onUpdateProgress(p => { $('tcVerNo').textContent = p >= 0 ? Math.round(p * 100) + "%" : "…"; });
+    try{
+      try{ autosave(); }catch(e){}
+      const r = await window.TC_NATIVE.uiUpdate(u.ui);
+      if(r === "ui"){ toast("Новая версия загружена — перезапускаю окно…"); log("Обновление до " + u.ver + ": загружена новая версия программы, оболочка прежняя."); return; }
+      log("Версии " + u.ver + " нужна новая оболочка — ставлю полностью.");
+    }catch(e){ log("Обновление страницы не удалось (" + (e.message || e) + ") — ставлю полностью."); }
+    if(!u.name){ updBusy = false; b.disabled = false; b.classList.remove('busy'); verUi(); toast("Обновление не удалось"); return; }
+  }
   window.TC_NATIVE.onUpdateProgress(p => { $('tcVerNo').textContent = p >= 0 ? "скачиваю " + Math.round(p * 100) + "%" : "скачиваю…"; });
   try{
     const res = await window.TC_NATIVE.update({ url:u.url, name:u.name, sha256:u.sha256 });
