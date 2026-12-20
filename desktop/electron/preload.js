@@ -10,6 +10,9 @@ window.TC_NATIVE = {
   scan: (opts) => ipcRenderer.invoke("tc-scan", opts || {}),
   save: (name, text) => ipcRenderer.invoke("tc-save", { name: String(name), text: String(text) }),
   micAccess: () => ipcRenderer.invoke("tc-mic"),
+  // режим звука Windows: {mode:"normal"|"compat", autoListen, device}; set(...relaunch:true) перезапускает программу
+  audioMode: () => ipcRenderer.invoke("tc-audio-mode"),
+  setAudioMode: (o) => ipcRenderer.invoke("tc-audio-mode-set", o || {}),
   updateKind: () => ipcRenderer.invoke("tc-update-kind"),
   update: (u) => ipcRenderer.invoke("tc-update", { url: String(u.url), name: String(u.name), sha256: String(u.sha256 || "") }),
   onUpdateProgress: (fn) => { ipcRenderer.removeAllListeners("tc-update-progress"); ipcRenderer.on("tc-update-progress", (e, p) => fn(p)); }

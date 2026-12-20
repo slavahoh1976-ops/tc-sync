@@ -324,6 +324,27 @@ app.on("second-instance", () => { if (main) { if (main.isMinimized()) main.resto
 // таймкод и срабатывания не должны засыпать вместе с системой
 app.commandLine.appendSwitch("disable-background-timer-throttling");
 app.commandLine.appendSwitch("disable-renderer-backgrounding");
+// Windows: часть драйверов USB-звуковых карт не запускается в изолированном звуковом процессе Chromium
+// («NotReadableError: Could not start audio source»), хотя в обычных программах работает.
+// Звук со входа читаем без этой изоляции — так же, как настройка AudioSandboxEnabled=false в Chrome.
+// Режим звука запоминается в audio-mode.json: «normal» (WASAPI) или «compat» (WaveIn — старый совместимый способ Windows,
+// работает с картами, которые WASAPI не запускает). Программа сама переходит в «compat», если вход не открылся.
+const AUDIO_CFG_FILE = require("path").join(app.getPath("userData"), "audio-mode.json");
+let audioCfg = {};
+try { audioCfg = JSON.parse(require("fs").readFileSync(AUDIO_CFG_FILE, "utf8")) || {}; } catch (x) { audioCfg = {}; }
+if (process.platform === "win32") {
+  app.commandLine.appendSwitch("disable-features", "AudioServiceSandbox,AudioServiceOutOfProcess");
+  if (audioCfg.mode === "compat") app.commandLine.appendSwitch("force-wave-audio");
+}
+ipcMain.handle("tc-audio-mode", () => ({ mode: audioCfg.mode === "compat" ? "compat" : "normal", autoListen: !!audioCfg.autoListen, device: audioCfg.device || "", platform: process.platform }));
+ipcMain.handle("tc-audio-mode-set", (e, o) => {
+  o = o || {};
+  const cfg = { mode: o.mode === "compat" ? "compat" : "normal", autoListen: !!o.autoListen, device: String(o.device || "") };
+  try { require("fs").mkdirSync(require("path").dirname(AUDIO_CFG_FILE), { recursive: true }); require("fs").writeFileSync(AUDIO_CFG_FILE, JSON.stringify(cfg)); } catch (x) { return false; }
+  audioCfg = cfg;
+  if (o.relaunch) { setTimeout(() => { app.relaunch(); app.exit(0); }, 300); }
+  return true;
+});
 
 app.whenReady().then(() => {
   if (!FIRST) return;

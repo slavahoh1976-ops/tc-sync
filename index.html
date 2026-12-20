@@ -919,7 +919,7 @@
 
 <script>
 const APP_NAME = "Resolume_TC_Sync_PRO";
-const APP_VERSION = "4.8.2";
+const APP_VERSION = "4.8.3";
 const APP_REPO = "slavahoh1976-ops/tc-sync";
 // Настольная версия (Windows / Mac): оболочка даёт мост TC_NATIVE — OSC по UDP, ping, поиск Resolume, сохранение, обновление
 const NATIVE = !!window.TC_NATIVE;
@@ -2454,13 +2454,17 @@ const audio = { ctx:null, stream:null, node:null, src:null, dec:null, lastFrameA
 async function refreshAudioDevices(ask){
   const sel = $('selDev'), cur = sel.value;
   let list = [];
-  try{
-    if(ask && navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+  // Разрешение спрашиваем отдельно: если вход по умолчанию занят или не запускается,
+  // список устройств всё равно читаем — тогда можно выбрать нужный вход напрямую.
+  if(ask && navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+    try{
       if(NATIVE) await window.TC_NATIVE.micAccess();
       const st = await navigator.mediaDevices.getUserMedia({audio:true}); st.getTracks().forEach(t => t.stop());
-    }
+    }catch(e){ log("Вход по умолчанию не открылся (" + (e.name || "") + (e.message ? ": " + e.message : "") + ") — показываю все входы, выберите нужный."); }
+  }
+  try{
     list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput" && d.deviceId !== "communications");
-  }catch(e){ /* нет доступа — останется «по умолчанию» */ }
+  }catch(e){ log("Список аудиовходов недоступен: " + (e.message || e.name || e)); }
   sel.innerHTML = "";
   const def = document.createElement('option'); def.value = ""; def.textContent = "Вход по умолчанию"; sel.appendChild(def);
   list.filter(d => d.deviceId !== "default").forEach((d, i)=>{
@@ -2495,10 +2499,28 @@ async function startAudio(){
       try{ audio.stream = await navigator.mediaDevices.getUserMedia(c); used = name; break; }
       catch(err){ lastErr = err; log("Аудиовход: «" + name + "» не открылся — " + (err.name ? err.name + ": " : "") + (err.message || "")); }
     }
+    // Не открылось ничего из этого — перебираем все звуковые входы компьютера и берём первый рабочий
+    if(!audio.stream){
+      let devs = [];
+      try{ devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications" && d.deviceId !== devId); }catch(err){}
+      for(const d of devs){
+        for(const c of [{audio: Object.assign({deviceId: {exact: d.deviceId}}, clean)}, {audio: {deviceId: {exact: d.deviceId}}}]){
+          try{ audio.stream = await navigator.mediaDevices.getUserMedia(c); used = d.label || "другой вход"; break; }
+          catch(err){ lastErr = err; }
+        }
+        if(audio.stream){
+          await refreshAudioDevices(false);
+          if([...$('selDev').options].some(o => o.value === d.deviceId)) $('selDev').value = d.deviceId;
+          break;
+        }
+        log("Аудиовход: «" + (d.label || d.deviceId.slice(0, 8)) + "» не открылся — " + (lastErr && lastErr.name || ""));
+      }
+    }
     if(!audio.stream) throw lastErr || new Error("вход не открылся");
     if(used !== tries[0][0]){
       log("Аудиовход открыт как «" + used + "».");
-      if(devId){ $('selDev').value = ""; toast("Выбранный вход недоступен — открыт вход по умолчанию"); }
+      if(/по умолчанию/.test(used)){ if(devId) $('selDev').value = ""; toast(devId ? "Выбранный вход недоступен — открыт вход по умолчанию" : "Открыт вход по умолчанию"); }
+      else toast("Открыт вход: " + used);
     }
     const AC = window.AudioContext || window.webkitAudioContext;
     audio.ctx = new AC({latencyHint: "interactive"});
@@ -2522,9 +2544,9 @@ async function startAudio(){
     const mute = audio.ctx.createGain(); mute.gain.value = 0;   // звук никуда не выводим
     audio.node.connect(mute); mute.connect(audio.ctx.destination);
     audio.sim = false; audio.denied = "";
-    try{ localStorage.setItem('tcsync.audioDev', devId); }catch(e){}
+    try{ localStorage.setItem('tcsync.audioDev', $('selDev').value); }catch(e){}
     const opt = $('selDev').selectedOptions[0];
-    log("Аудиовход: " + (opt ? opt.textContent : "по умолчанию") + " · " + audio.ctx.sampleRate + " Гц · канал " + $('selCh').value);
+    log("Аудиовход: " + (opt ? opt.textContent : "по умолчанию") + " · " + audio.ctx.sampleRate + " Гц · канал " + $('selCh').value + (audioMode.mode === "compat" ? " · совместимый режим звука" : ""));
     if($('selDev').options.length < 2) refreshAudioDevices(false);
     return true;
   }catch(e){
@@ -2534,10 +2556,22 @@ async function startAudio(){
     if(NATIVE){
       log("Аудиовход не открылся: " + why);
       const isMac = /Mac/i.test(navigator.platform);
+      const canSwitch = !isMac && window.TC_NATIVE.setAudioMode && audioMode.platform === "win32";
+      if(canSwitch && audioMode.mode !== "compat"){
+        log("Перезапускаю программу в совместимом режиме звука Windows (WaveIn) — после запуска прослушивание включится само.");
+        toast("Перезапуск в совместимом режиме звука…");
+        try{ autosave(); }catch(x){}
+        await window.TC_NATIVE.setAudioMode({mode:"compat", autoListen:true, device:$('selDev').value, relaunch:true});
+        return false;
+      }
       const tips = isMac
         ? "• Системные настройки → Защита и безопасность → Конфиденциальность → Микрофон: включите Resolume TC Sync PRO.\n• Проверьте, что выбран правильный вход и он не занят другой программой."
-        : "• Параметры Windows → Конфиденциальность и защита → Микрофон: включите «Доступ к микрофону» и «Разрешить классическим приложениям доступ к микрофону».\n• Звуковая карта не должна быть занята другой программой в монопольном режиме (Панель управления → Звук → Запись → Свойства → Дополнительно).\n• Выберите в списке именно тот вход, куда приходит LTC, и нажмите 🔄, если его нет.";
-      askModal({title:"Аудиовход не открылся", text: "Причина: " + why + "\n\nЧто проверить:\n" + tips, buttons:[{label:"Понятно", value:true, cls:"btn-accent", def:true}]});
+        : "• Закройте программы, которые могут держать этот вход: LTC2OSC, Resolume Wire, DAW (проверьте и значки у часов).\n• Панель управления → Звук → Запись → ваш вход → Свойства → Дополнительно: снимите галочки монопольного режима, формат 48000 Гц.\n• Параметры → Система → Звук → Громкость: у Resolume TC Sync PRO поставьте устройства «По умолчанию» или нажмите «Сбросить».\n• Параметры → Конфиденциальность и защита → Микрофон: доступ для классических приложений включён.\n• Выньте и снова вставьте USB-звуковую карту, нажмите 🔄 и выберите её в списке.";
+      const modeNote = canSwitch ? "\n\nПрограмма уже работает в совместимом режиме звука Windows — значит, вход занят или не отвечает сам драйвер." : "";
+      askModal({title:"Аудиовход не открылся", text: "Причина: " + why + modeNote + "\n\nЧто проверить:\n" + tips,
+        buttons: canSwitch ? [{label:"Вернуть обычный режим звука", value:"normal"}, {label:"Понятно", value:true, cls:"btn-accent", def:true}]
+                           : [{label:"Понятно", value:true, cls:"btn-accent", def:true}]})
+        .then(v => { if(v === "normal"){ try{ autosave(); }catch(x){} window.TC_NATIVE.setAudioMode({mode:"normal", relaunch:true}); } });
       return false;
     }
     // браузер / окно Claude: без доступа к звуку вход не работает — говорим прямо, без подмены симуляцией
@@ -3280,7 +3314,19 @@ updateHistoryButtons();
 defaultDtState();
 if(restored) log("Восстановлен последний проект: пресетов " + state.cues.length + ", серверов " + state.targets.length + ".");
 verUi();
-refreshAudioDevices(false);
+let audioMode = {mode:"normal", platform:""};
+(async ()=>{
+  await refreshAudioDevices(false);
+  if(!NATIVE || !window.TC_NATIVE.audioMode) return;
+  try{ audioMode = await window.TC_NATIVE.audioMode() || audioMode; }catch(e){}
+  if(audioMode.mode === "compat") log("Звук Windows: совместимый режим (WaveIn).");
+  if(audioMode.autoListen){
+    await window.TC_NATIVE.setAudioMode({mode: audioMode.mode, autoListen:false});
+    if(audioMode.device && [...$('selDev').options].some(o => o.value === audioMode.device)) $('selDev').value = audioMode.device;
+    if(!$('rbExt').checked) $('rbExt').click();
+    setTimeout(()=>{ if(!state.audioRunning) $('btnAudio').click(); }, 400);
+  }
+})();
 if(navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', ()=> refreshAudioDevices(false));
 if(NATIVE){
   document.body.classList.add('native');
