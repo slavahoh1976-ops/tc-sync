@@ -1,0 +1,20 @@
+{
+  "name": "tc-sync-audio-test",
+  "productName": "TC Sync Audio Test",
+  "version": "1.0.0",
+  "description": "Проверка звукового входа для Resolume TC Sync PRO",
+  "author": "VIDEO LAND",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "devDependencies": { "electron": "^33.4.11", "electron-builder": "^25.1.8" },
+  "build": {
+    "appId": "io.github.slavahoh1976-ops.tc-sync-audio-test",
+    "productName": "TC Sync Audio Test",
+    "electronLanguages": ["ru", "en-US"],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "preload.js", "index.html", "build/icon.png", "package.json"],
+    "win": { "icon": "build/icon.ico", "executableName": "TC-Sync-Audio-Test", "target": [{ "target": "portable", "arch": ["x64"] }] },
+    "portable": { "artifactName": "TC-Sync-Audio-Test.exe" }
+  }
+}

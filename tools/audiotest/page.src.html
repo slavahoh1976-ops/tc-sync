@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>TC Sync Audio Test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{ --bg:#111; --panel:#1c1c1c; --well:#0a0a0a; --line:#000; --text:#e2e2e2; --muted:#9a9a9a; --dim:#6c6c6c; --accent:#22c3e6; --green:#62d26a; --yellow:#ffa53a; --red:#e8494f; }
+  *{box-sizing:border-box}
+  body{margin:0; padding:14px; background:var(--bg); color:var(--text); font:15px/1.4 "Segoe UI",Arial,sans-serif; display:flex; flex-direction:column; gap:12px; min-height:100vh;}
+  h1{margin:0; font-size:20px; letter-spacing:.06em;} h1 small{color:var(--accent); font-size:13px; margin-left:8px; letter-spacing:.1em;}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; display:flex; flex-direction:column; gap:10px;}
+  .row{display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
+  .cap{font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);}
+  select,button{height:36px; border-radius:4px; border:1px solid #000; font:600 14px "Segoe UI",Arial,sans-serif; color:var(--text);}
+  select{background:#0d0d0d; padding:0 8px; min-width:320px; flex:1;}
+  button{background:linear-gradient(#3a3a3a,#2e2e2e); padding:0 14px; cursor:pointer;}
+  button:hover{background:linear-gradient(#474747,#383838);}
+  button:disabled{opacity:.45; cursor:default;}
+  .go{background:linear-gradient(#2f8f3a,#24752e); color:#fff;} .stop{background:linear-gradient(#c23b40,#a32e33); color:#fff;}
+  label.chk{display:flex; align-items:center; gap:6px; font-size:14px; cursor:pointer;}
+  .meters{display:grid; grid-template-columns:40px 1fr 110px; gap:8px 10px; align-items:center;}
+  .meters b{font-size:18px; text-align:center; color:var(--muted);}
+  .bar{position:relative; height:34px; background:var(--well); border:1px solid #000; border-radius:4px; overflow:hidden;}
+  .bar i{position:absolute; left:0; top:0; bottom:0; width:0; background:linear-gradient(90deg,var(--green) 0%,var(--green) 70%,#d7d24a 85%,var(--red) 100%); background-size:var(--w,100%) 100%;}
+  .bar u{position:absolute; top:0; bottom:0; width:3px; background:#fff; left:0; opacity:.85;}
+  .bar .ticks{position:absolute; inset:0; background:repeating-linear-gradient(90deg,transparent 0 calc(100%/6 - 1px),rgba(255,255,255,.12) calc(100%/6 - 1px) calc(100%/6));}
+  .db{font:700 20px Consolas,monospace; text-align:right;} .db.clip{color:var(--red);}
+  canvas{width:100%; height:140px; background:var(--well); border:1px solid #000; border-radius:4px; display:block;}
+  .ltc{display:grid; grid-template-columns:auto 1fr; gap:10px 16px; align-items:center;}
+  .tc{font:700 46px Consolas,monospace; background:var(--well); border:1px solid #000; border-radius:4px; padding:6px 14px; color:#666;}
+  .tc.on{color:#f2f2f2;}
+  .st{font-size:16px; font-weight:700;} .st.ok{color:var(--green);} .st.bad{color:var(--red);} .st.warn{color:var(--yellow);}
+  .info{font:13px Consolas,monospace; color:var(--muted); white-space:pre-wrap;}
+  .log{flex:1; min-height:120px; max-height:260px; overflow:auto; background:var(--well); border:1px solid #000; border-radius:4px; padding:8px 10px; font:13px/1.45 Consolas,monospace; color:#bdbdbd; white-space:pre-wrap;}
+  .err{color:#ff8c92;} .good{color:var(--green);}
+  .scan td{padding:3px 10px 3px 0; font:13px Consolas,monospace;} .scan{border-collapse:collapse;}
+</style>
+</head>
+<body>
+<div class="row"><h1>TC Sync Audio Test <small>VIDEO LAND</small></h1><span style="flex:1"></span><span class="info" id="where"></span></div>
+
+<div class="card">
+  <div class="cap">Звуковой вход</div>
+  <div class="row">
+    <select id="dev"></select>
+    <button id="refresh" title="Обновить список (и спросить доступ)">🔄 Обновить</button>
+    <button id="go" class="go">▶ Старт</button>
+    <button id="scan" title="Открыть по очереди каждый вход на 2 секунды">Проверить все входы</button>
+  </div>
+  <div class="row">
+    <label class="chk"><input type="checkbox" id="raw" checked> Без обработки (эхо, шумоподавление, АРУ выключены)</label>
+    <label class="chk"><input type="checkbox" id="worklet" checked> Звуковой поток (AudioWorklet)</label>
+  </div>
+</div>
+
+<div class="card">
+  <div class="cap">Уровень</div>
+  <div class="meters">
+    <b>L</b><div class="bar"><div class="ticks"></div><i id="barL"></i><u id="pkL"></u></div><div class="db" id="dbL">−∞ dB</div>
+    <b>R</b><div class="bar"><div class="ticks"></div><i id="barR"></i><u id="pkR"></u></div><div class="db" id="dbR">−∞ dB</div>
+  </div>
+  <canvas id="scope" width="1200" height="140"></canvas>
+</div>
+
+<div class="card">
+  <div class="cap">LTC</div>
+  <div class="ltc">
+    <div class="tc" id="tc">--:--:--:--</div>
+    <div><div class="st" id="ltcSt">Вход не открыт</div><div class="info" id="ltcInfo"></div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row"><div class="cap">Отчёт</div><span style="flex:1"></span><button id="copy">Скопировать отчёт</button></div>
+  <div class="info" id="info">—</div>
+  <div class="log" id="log"></div>
+</div>
+
+<script>
+/*__LTC_DECODER__*/
+const $ = id => document.getElementById(id);
+const NATIVE = !!window.AUDIO_TEST_NATIVE;
+const logLines = [];
+function log(t, cls){ const d = new Date(); const line = "[" + d.toTimeString().slice(0,8) + "] " + t; logLines.push(line); const div = document.createElement('div'); if(cls) div.className = cls; div.textContent = line; $('log').appendChild(div); $('log').scrollTop = 1e9; }
+const errStr = e => e ? (e.name ? e.name + (e.message ? ": " + e.message : "") : String(e.message || e)) : "?";
+$('where').textContent = (NATIVE ? "Программа" : "Браузер") + " · " + (navigator.userAgent.match(/(Electron|Chrome)\/[\d.]+/g) || []).join(" · ");
+
+const TAP = `class Tap extends AudioWorkletProcessor{ constructor(){ super(); this.n = 0; this.L = new Float32Array(1024); this.R = new Float32Array(1024); }
+  process(inputs){ const inp = inputs[0]; if(inp && inp.length){ const l = inp[0], r = inp[1] || inp[0];
+    for(let i = 0; i < l.length; i++){ this.L[this.n] = l[i]; this.R[this.n] = r[i];
+      if(++this.n === 1024){ this.port.postMessage([this.L, this.R], [this.L.buffer, this.R.buffer]); this.L = new Float32Array(1024); this.R = new Float32Array(1024); this.n = 0; } } }
+    return true; } } registerProcessor('tap', Tap);`;
+
+const A = { ctx:null, stream:null, node:null, src:null, sink:null, dec:null, on:false, blocks:0, rmsL:-90, rmsR:-90, pkL:-90, pkR:-90, holdL:-90, holdR:-90, clip:0,
+            frames:0, last:0, fps:0, tc:null, scopeL:new Float32Array(1024), scopeR:new Float32Array(1024), lastBlockAt:0 };
+
+async function listDevices(ask){
+  if(ask){ try{ const s = await navigator.mediaDevices.getUserMedia({audio:true}); s.getTracks().forEach(t => t.stop()); log("Доступ к звуку: есть.", "good"); }catch(e){ log("Доступ к звуку (вход по умолчанию): " + errStr(e), "err"); } }
+  let list = [];
+  try{ list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput"); }catch(e){ log("Список входов: " + errStr(e), "err"); }
+  const sel = $('dev'), cur = sel.value; sel.innerHTML = "";
+  const o0 = document.createElement('option'); o0.value = ""; o0.textContent = "Вход по умолчанию"; sel.appendChild(o0);
+  list.filter(d => d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications").forEach((d, i) => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || ("Аудиовход " + (i + 1) + " (названия скрыты — нажмите «Обновить»)"); sel.appendChild(o); });
+  if([...sel.options].some(o => o.value === cur)) sel.value = cur;
+  log("Входов найдено: " + (sel.options.length - 1) + (list.length ? " — " + list.map(d => d.label || "?").join(" | ") : ""));
+}
+
+function onBlock(L, R){
+  const rms = b => { let s = 0; for(let i = 0; i < b.length; i++) s += b[i] * b[i]; return 10 * Math.log10(s / b.length + 1e-12); };
+  const pk = b => { let m = 0; for(let i = 0; i < b.length; i++){ const v = Math.abs(b[i]); if(v > m) m = v; } return m; };
+  A.rmsL = rms(L); A.rmsR = rms(R);
+  const pL = pk(L), pR = pk(R);
+  A.pkL = 20 * Math.log10(pL + 1e-9); A.pkR = 20 * Math.log10(pR + 1e-9);
+  if(pL > 0.99 || pR > 0.99) A.clip = performance.now();
+  A.scopeL = L; A.scopeR = R; A.blocks++; A.lastBlockAt = performance.now();
+  if(A.dec) A.dec.process(L);           // LTC ищем в обоих каналах: L здесь, R — во втором декодере
+  if(A.decR) A.decR.process(R);
+}
+
+async function open(deviceId){
+  const raw = $('raw').checked;
+  const c = deviceId ? {deviceId:{exact:deviceId}} : {};
+  if(raw) Object.assign(c, {echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:{ideal:2}});
+  log("getUserMedia(" + JSON.stringify({audio:c}).replace(/"deviceId":\{"exact":"[^"]+"\}/, '"deviceId":"…"') + ")");
+  const stream = await navigator.mediaDevices.getUserMedia({audio: Object.keys(c).length ? c : true});
+  const ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint:"interactive"});
+  try{ await ctx.resume(); }catch(e){}
+  const src = ctx.createMediaStreamSource(stream), sink = ctx.createGain(); sink.gain.value = 0; sink.connect(ctx.destination);
+  let node, how;
+  if($('worklet').checked){
+    try{
+      const url = URL.createObjectURL(new Blob([TAP], {type:"application/javascript"}));
+      await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+      node = new AudioWorkletNode(ctx, 'tap', {numberOfInputs:1, numberOfOutputs:1, outputChannelCount:[1], channelCount:2, channelCountMode:"explicit", channelInterpretation:"speakers"});
+      node.port.onmessage = e => onBlock(e.data[0], e.data[1]); how = "AudioWorklet";
+    }catch(e){ log("AudioWorklet недоступен (" + errStr(e) + ") — беру ScriptProcessor", "err"); }
+  }
+  if(!node){ node = ctx.createScriptProcessor(1024, 2, 1); node.onaudioprocess = e => { const b = e.inputBuffer, L = new Float32Array(b.getChannelData(0)); onBlock(L, b.numberOfChannels > 1 ? new Float32Array(b.getChannelData(1)) : L); }; how = "ScriptProcessor"; }
+  src.connect(node); node.connect(sink);
+  const tr = stream.getAudioTracks()[0], st = tr ? tr.getSettings() : {};
+  const onFrame = (tc, info) => { A.tc = tc; A.last = performance.now(); A.fps = info.fps; A.frames++; };
+  Object.assign(A, {ctx, stream, node, src, sink, on:true, blocks:0, frames:0, last:0, fps:0, tc:null, holdL:-90, holdR:-90,
+    dec: new LtcDecoder(ctx.sampleRate, (tc, i) => { A.ch = "L"; onFrame(tc, i); }), decR: new LtcDecoder(ctx.sampleRate, (tc, i) => { if(A.ch !== "L" || performance.now() - A.last > 200) A.ch = "R"; onFrame(tc, i); })});
+  const inf = ["Вход: " + (tr ? tr.label : "?"), "Частота: " + ctx.sampleRate + " Гц · каналов: " + (st.channelCount ?? "?") + " · обработка: " + how,
+    "Настройки дорожки: " + JSON.stringify({echoCancellation: st.echoCancellation, noiseSuppression: st.noiseSuppression, autoGainControl: st.autoGainControl, sampleRate: st.sampleRate, latency: st.latency})];
+  $('info').textContent = inf.join("\n");
+  log("Открыт: " + inf.join(" · "), "good");
+}
+function close(){
+  try{ if(A.node){ if(A.node.port) A.node.port.onmessage = null; A.node.onaudioprocess = null; A.node.disconnect(); } }catch(e){}
+  try{ A.stream && A.stream.getTracks().forEach(t => t.stop()); }catch(e){}
+  try{ A.ctx && A.ctx.close(); }catch(e){}
+  Object.assign(A, {ctx:null, stream:null, node:null, on:false, dec:null, decR:null});
+}
+function hint(e){
+  const n = e && e.name;
+  if(n === "NotReadableError") return "Система не смогла запустить вход: его держит другая программа в монопольном режиме (LTC2OSC, Wire, DAW), блокирует антивирус, или сбой драйвера. Сравните: откройте эту же страницу в Chrome.";
+  if(n === "NotAllowedError") return "Доступ к микрофону запрещён: Windows — Параметры → Конфиденциальность → Микрофон; Mac — Защита и безопасность → Микрофон; браузер — значок в адресной строке.";
+  if(n === "NotFoundError" || n === "OverconstrainedError") return "Вход не найден — нажмите «Обновить».";
+  return "";
+}
+$('go').onclick = async () => {
+  if(A.on){ close(); $('go').textContent = "▶ Старт"; $('go').className = "go"; log("Остановлено."); return; }
+  $('go').disabled = true;
+  try{ await open($('dev').value); $('go').textContent = "■ Стоп"; $('go').className = "stop"; }
+  catch(e){ close(); log("НЕ ОТКРЫЛСЯ: " + errStr(e), "err"); const h = hint(e); if(h) log(h, "err"); $('info').textContent = "Ошибка: " + errStr(e) + (h ? "\n" + h : ""); }
+  $('go').disabled = false;
+};
+$('dev').onchange = async () => { if(A.on){ close(); $('go').disabled = true; try{ await open($('dev').value); }catch(e){ log("НЕ ОТКРЫЛСЯ: " + errStr(e), "err"); $('go').textContent = "▶ Старт"; $('go').className = "go"; } $('go').disabled = false; } };
+$('refresh').onclick = () => listDevices(true);
+$('scan').onclick = async () => {
+  if(A.on){ close(); $('go').textContent = "▶ Старт"; $('go').className = "go"; }
+  $('scan').disabled = $('go').disabled = true;
+  const rows = [];
+  for(const o of [...$('dev').options]){
+    let r = {name:o.textContent};
+    try{ await open(o.value); A.pkMaxL = -90; A.pkMaxR = -90;
+      const t0 = performance.now(); let mL = -90, mR = -90;
+      while(performance.now() - t0 < 2000){ await new Promise(x => setTimeout(x, 30)); mL = Math.max(mL, A.rmsL); mR = Math.max(mR, A.rmsR); }
+      r.res = "открыт · L " + mL.toFixed(0) + " dB · R " + mR.toFixed(0) + " dB · блоков " + A.blocks + (A.frames ? " · LTC " + A.fps + " fps (" + A.ch + ")" : " · LTC нет");
+    }catch(e){ r.res = "НЕ ОТКРЫЛСЯ — " + errStr(e); }
+    close(); rows.push(r); log("Проверка: " + r.name + " → " + r.res, /НЕ/.test(r.res) ? "err" : "good");
+  }
+  $('scan').disabled = $('go').disabled = false;
+  $('info').textContent = "Проверка всех входов:\n" + rows.map(r => "• " + r.name + " → " + r.res).join("\n");
+};
+$('copy').onclick = async () => {
+  const txt = ["TC Sync Audio Test · " + (NATIVE ? "программа" : "браузер") + " · " + navigator.platform, navigator.userAgent, $('info').textContent, "Лог:", ...logLines].join("\n");
+  try{ await navigator.clipboard.writeText(txt); log("Отчёт скопирован — вставьте его в чат.", "good"); }catch(e){ log("Копирование: " + errStr(e), "err"); }
+};
+
+// отрисовка
+const cv = $('scope'), g = cv.getContext('2d');
+function meter(side, rms, pk){
+  const key = "hold" + side; A[key] = Math.max(pk, A[key] - 0.6);
+  const pct = v => Math.max(0, Math.min(100, (v + 60) / 60 * 100));
+  $('bar' + side).style.width = pct(rms) + "%"; $('pk' + side).style.left = "calc(" + pct(A[key]) + "% - 3px)";
+  const el = $('db' + side); el.textContent = A.on && rms > -89 ? rms.toFixed(1) + " dB" : "−∞ dB"; el.classList.toggle('clip', performance.now() - A.clip < 1500);
+}
+function draw(){
+  const fresh = A.on && performance.now() - A.lastBlockAt < 300;
+  meter("L", fresh ? A.rmsL : -90, fresh ? A.pkL : -90); meter("R", fresh ? A.rmsR : -90, fresh ? A.pkR : -90);
+  g.fillStyle = "#0a0a0a"; g.fillRect(0, 0, cv.width, cv.height);
+  g.strokeStyle = "#222"; g.beginPath(); g.moveTo(0, cv.height/2); g.lineTo(cv.width, cv.height/2); g.stroke();
+  if(fresh){
+    [[A.scopeL, "#62d26a"], [A.scopeR, "#22c3e6"]].forEach(([b, c], k) => { g.strokeStyle = c; g.beginPath(); const h = cv.height / 2;
+      for(let i = 0; i < b.length; i++){ const x = i / (b.length - 1) * cv.width, y = h - b[i] * h * 0.95; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); });
+  }
+  const live = A.on && A.last && performance.now() - A.last < 200;
+  $('tc').textContent = A.tc ? A.tc.map(n => String(n).padStart(2, "0")).join(":") : "--:--:--:--";
+  $('tc').classList.toggle('on', !!live);
+  const st = $('ltcSt');
+  if(!A.on){ st.textContent = "Вход не открыт"; st.className = "st"; }
+  else if(!fresh){ st.textContent = "Звук не приходит (нет блоков)"; st.className = "st bad"; }
+  else if(live){ st.textContent = "LTC OK · " + A.fps + " fps · канал " + A.ch; st.className = "st ok"; }
+  else if(Math.max(A.rmsL, A.rmsR) > -45){ st.textContent = "Звук есть, LTC не распознан"; st.className = "st warn"; }
+  else { st.textContent = "Тишина на входе"; st.className = "st bad"; }
+  $('ltcInfo').textContent = A.on ? "Блоков звука: " + A.blocks + " · кадров LTC: " + A.frames : "";
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+listDevices(false);
+</script>
+</body>
+</html>

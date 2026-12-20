@@ -919,7 +919,7 @@
 
 <script>
 const APP_NAME = "Resolume_TC_Sync_PRO";
-const APP_VERSION = "4.9.0";
+const APP_VERSION = "5.0.0";
 const APP_REPO = "slavahoh1976-ops/tc-sync";
 // Настольная версия (Windows / Mac): оболочка даёт мост TC_NATIVE — OSC по UDP, ping, поиск Resolume, сохранение, обновление
 const NATIVE = !!window.TC_NATIVE;
@@ -2480,54 +2480,46 @@ $('btnScanResolume').addEventListener('click', async (e)=>{
   btn.disabled = false; btn.textContent = label;
 });
 
-/* ---------- Аудиовход LTC ----------
-   Один понятный путь:
-   • Список входов — стандартный (Chromium), первым пунктом «Авто — найти вход с LTC».
-   • Открытие входа: обычным способом (Chromium, как у Discord/Teams); если не вышло — на Windows тот же вход
-     напрямую через Windows (waveIn). На Mac и в браузере — только обычный способ.
-   • «Авто»: перебираем входы и останавливаемся на том, где есть LTC (запоминаем его).
-   • Если не открылось ничего — окно с причиной по каждому входу и кнопка «Скопировать диагностику». */
-const audio = { ctx:null, stream:null, node:null, src:null, dec:null, lastFrameAt:0, sim:false, level:-60, fps:0, frames:0, native:false, denied:"", how:"" };
-const AUTO_DEV = "auto";
-const isWin = () => /Win/i.test(navigator.platform);
-const CAN_WAVEIN = () => NATIVE && isWin() && !!(window.TC_NATIVE && window.TC_NATIVE.waveInStart);
-let audioDiag = [];                       // журнал последней попытки — для «Скопировать диагностику»
-const diag = (t) => { audioDiag.push(t); log("Звук: " + t); };
-const errText = (e) => (e && e.name && e.message ? e.name + ": " + e.message : String((e && (e.message || e.name)) || e));
+/* ================= ЗВУК: приём LTC со звукового входа =================
+   Одна схема для Windows, Mac и браузера:
+   1. Список входов — стандартный (enumerateDevices). Первый пункт — «Авто — найти вход с LTC».
+   2. Вход открывается getUserMedia без обработки звука (эхо, шумоподавление и автоусиление выключены).
+   3. Звук обрабатывается в отдельном звуковом потоке (AudioWorklet): блоки по 1024 отсчёта (L и R)
+      приходят сюда → выбор канала → уровень → декодер LTC. Нет AudioWorklet — ScriptProcessor.
+   4. Ошибка → понятный текст по её типу, отчёт по каждой попытке и «Скопировать диагностику». */
+const audio = { ctx:null, stream:null, src:null, node:null, sink:null, dec:null, running:false,
+                level:-60, peak:-60, blocks:0, fps:0, frames:0, lastFrameAt:0, error:"", info:"" };
+const AUDIO_AUTO = "auto";
+let audioLog = [];                                  // журнал последней попытки (для диагностики)
+const aLog = (t) => { audioLog.push(t); log("Звук: " + t); };
+const errStr = (e) => e ? (e.name ? e.name + (e.message ? ": " + e.message : "") : String(e.message || e)) : "?";
 
-async function refreshAudioDevices(ask){
-  const sel = $('selDev'), cur = sel.value;
-  if(ask && navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
-    // разрешение на звук (нужно, чтобы видеть названия входов); отказ — не помеха для списка
-    try{
-      if(NATIVE) await window.TC_NATIVE.micAccess();
-      const st = await navigator.mediaDevices.getUserMedia({audio:true}); st.getTracks().forEach(t => t.stop());
-    }catch(e){ log("Звук: вход по умолчанию не открылся (" + errText(e) + ")."); }
+// Звуковой поток: копит 1024 отсчёта L/R и отдаёт их в основной поток
+const LTC_TAP_SRC = `class LtcTap extends AudioWorkletProcessor {
+  constructor(){ super(); this.n = 0; this.L = new Float32Array(1024); this.R = new Float32Array(1024); }
+  process(inputs){
+    const inp = inputs[0];
+    if(inp && inp.length){
+      const l = inp[0], r = inp[1] || inp[0];
+      for(let i = 0; i < l.length; i++){
+        this.L[this.n] = l[i]; this.R[this.n] = r[i];
+        if(++this.n === 1024){ this.port.postMessage([this.L, this.R], [this.L.buffer, this.R.buffer]); this.L = new Float32Array(1024); this.R = new Float32Array(1024); this.n = 0; }
+      }
+    }
+    return true;
   }
-  let list = [];
-  try{ list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications"); }
-  catch(e){ log("Звук: список входов недоступен — " + errText(e)); }
-  sel.innerHTML = "";
-  const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
-  add(AUTO_DEV, "Авто — найти вход с LTC");
-  add("", "Вход по умолчанию");
-  list.forEach((d, i) => add(d.deviceId, d.label || ("Аудиовход " + (i + 1))));
-  let want = cur;
-  if(!want || ![...sel.options].some(o => o.value === want)){ try{ want = localStorage.getItem('tcsync.audioDev'); }catch(e){ want = null; } }
-  sel.value = (want !== null && [...sel.options].some(o => o.value === want)) ? want : AUTO_DEV;
-  try{ const ch = localStorage.getItem('tcsync.audioCh'); if(ch) $('selCh').value = ch; }catch(e){}
-  return list.length;
 }
+registerProcessor('ltc-tap', LtcTap);`;
 
-// Общая обработка звука (Chromium и прямой вход Windows): канал → уровень → декодер LTC
-let mixBuf = new Float32Array(1024);
-function processAudio(L, R){
+// Блок звука: канал → уровень → декодер
+let monoBuf = new Float32Array(1024);
+function audioBlock(L, R){
   const ch = $('selCh').value;
-  let buf = L;
-  if(ch === "R") buf = R;
-  else if(ch === "MONO"){ if(mixBuf.length !== L.length) mixBuf = new Float32Array(L.length); for(let i = 0; i < L.length; i++) mixBuf[i] = (L[i] + R[i]) * 0.5; buf = mixBuf; }
+  let buf = ch === "R" ? R : L;
+  if(ch === "MONO"){ if(monoBuf.length !== L.length) monoBuf = new Float32Array(L.length); for(let i = 0; i < L.length; i++) monoBuf[i] = (L[i] + R[i]) * 0.5; buf = monoBuf; }
   let sum = 0; for(let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
   audio.level = Math.max(-60, Math.min(0, 10 * Math.log10(sum / buf.length + 1e-12)));
+  audio.blocks++; if(audio.level > audio.peak) audio.peak = audio.level;
   if(audio.dec) audio.dec.process(buf);
 }
 function onLtcFrame(tc, info){
@@ -2537,160 +2529,162 @@ function onLtcFrame(tc, info){
   audio.frames++;
 }
 
-// Способ 1: Chromium
-async function openChromium(deviceId){
-  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("нет доступа к звуку");
-  const clean = {channelCount: {ideal: 2}, echoCancellation: false, noiseSuppression: false, autoGainControl: false};
-  const dev = deviceId ? {deviceId: {exact: deviceId}} : {};
+// Список входов
+async function refreshAudioDevices(askPermission){
+  const sel = $('selDev'), cur = sel.value;
+  if(askPermission){
+    // разрешение нужно, чтобы видеть названия входов; отказ списку не мешает
+    try{
+      if(NATIVE) await window.TC_NATIVE.micAccess();
+      const s = await navigator.mediaDevices.getUserMedia({audio:true}); s.getTracks().forEach(t => t.stop());
+    }catch(e){ log("Звук: доступ ко входу по умолчанию — " + errStr(e)); }
+  }
+  let list = [];
+  try{
+    list = (await navigator.mediaDevices.enumerateDevices())
+      .filter(d => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications");
+  }catch(e){ log("Звук: список входов недоступен — " + errStr(e)); }
+  sel.innerHTML = "";
+  const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
+  add(AUDIO_AUTO, "Авто — найти вход с LTC");
+  add("", "Вход по умолчанию");
+  list.forEach((d, i) => add(d.deviceId, d.label || ("Аудиовход " + (i + 1))));
+  let want = cur;
+  if(!want || ![...sel.options].some(o => o.value === want)){ try{ want = localStorage.getItem('tcsync.audioDev'); }catch(e){ want = null; } }
+  sel.value = (want != null && [...sel.options].some(o => o.value === want)) ? want : AUDIO_AUTO;
+  try{ const ch = localStorage.getItem('tcsync.audioCh'); if(ch) $('selCh').value = ch; }catch(e){}
+  return list.length;
+}
+
+// Открыть один вход
+async function openInput(deviceId, label){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error("звук недоступен в этом окне"), {name:"NotSupportedError"});
+  const raw = {echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:{ideal:2}};
+  const pick = deviceId ? {deviceId:{exact:deviceId}} : {};
   let stream = null, err = null;
-  for(const c of [{audio: Object.assign({}, dev, clean)}, {audio: deviceId ? dev : true}]){
-    try{ stream = await navigator.mediaDevices.getUserMedia(c); break; }catch(e){ err = e; }
+  for(const c of [Object.assign({}, pick, raw), deviceId ? pick : true]){   // без обработки → как есть
+    try{ stream = await navigator.mediaDevices.getUserMedia({audio: c}); break; }catch(e){ err = e; }
   }
   if(!stream) throw err;
-  const AC = window.AudioContext || window.webkitAudioContext;
-  const ctx = new AC({latencyHint: "interactive"});
-  await ctx.resume();
-  const src = ctx.createMediaStreamSource(stream), node = ctx.createScriptProcessor(1024, 2, 1);
-  Object.assign(audio, {stream, ctx, src, node, native:false, dec: new LtcDecoder(ctx.sampleRate, onLtcFrame), frames:0, lastFrameAt:0});
-  node.onaudioprocess = e => { const ib = e.inputBuffer, L = ib.getChannelData(0); processAudio(L, ib.numberOfChannels > 1 ? ib.getChannelData(1) : L); };
-  src.connect(node);
-  const mute = ctx.createGain(); mute.gain.value = 0;      // звук никуда не выводим
-  node.connect(mute); mute.connect(ctx.destination);
-  return ctx.sampleRate + " Гц";
-}
-
-// Способ 2 (Windows): тот же вход напрямую через Windows (waveIn) — по названию
-async function openWaveIn(label){
-  let id = -1, list = [];
-  try{ const r = await window.TC_NATIVE.waveInList(); list = (r && r.devices) || []; }catch(e){}
-  const norm = t => String(t || "").toLowerCase().replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, "").replace(/\s+/g, " ").trim();
-  if(label){
-    const want = norm(label);
-    const m = list.find(d => d.name && (want.startsWith(norm(d.name)) || norm(d.name).startsWith(want.slice(0, 31))));
-    if(!m) throw new Error("Windows не нашла вход «" + label + "» (входы Windows: " + (list.map(d => d.name).join(", ") || "нет") + ")");
-    id = m.id;
-  }
-  const r = await window.TC_NATIVE.waveInStart(id);
-  if(!r || !r.ok) throw Object.assign(new Error(winErr((r && r.error) || "не открылся")), {name: "Windows"});
-  const chs = r.ch;
-  Object.assign(audio, {native:true, dec: new LtcDecoder(r.rate, onLtcFrame), frames:0, lastFrameAt:0});
-  window.TC_NATIVE.onPcm(u8 => {
-    if(!audio.native) return;
-    const bytes = u8 instanceof Uint8Array ? u8 : new Uint8Array(u8);
-    const n = Math.floor(bytes.byteLength / 2 / chs); if(!n) return;
-    const dv = new DataView(bytes.buffer, bytes.byteOffset, n * chs * 2);
-    const L = new Float32Array(n), R = chs > 1 ? new Float32Array(n) : L;
-    for(let i = 0; i < n; i++){ L[i] = dv.getInt16(i * chs * 2, true) / 32768; if(chs > 1) R[i] = dv.getInt16(i * chs * 2 + 2, true) / 32768; }
-    processAudio(L, R);
-  });
-  window.TC_NATIVE.onWaveInEnd(info => {
-    if(!audio.native) return;
-    log("Звук: прямой вход Windows остановился" + (info && info.error ? " — " + info.error : "") + ".");
-    if(state.audioRunning){ state.audioRunning = false; stopAudio(); setAudioBtn(false); toast("Звуковой вход остановился"); }
-  });
-  return r.rate + " Гц · " + (chs > 1 ? "стерео" : "моно") + " · напрямую через Windows";
-}
-// коды ошибок звука Windows (waveIn) — по-человечески
-function winErr(t){
-  const names = {1:"общая ошибка", 2:"вход не найден", 3:"драйвер не включён", 4:"вход занят другой программой", 6:"нет драйвера", 7:"не хватает памяти", 8:"не поддерживается", 11:"Windows отклонила запрос (часто — защита/антивирус или сбой драйвера)", 32:"формат не поддерживается"};
-  return String(t).replace(/ERR (\d+) (\d+) (\d)/g, (m, c, r, ch) => "код " + c + " (" + (names[c] || "ошибка") + ") при " + r + " Гц/" + ch + " к.").replace(/\r?\n/g, "; ");
-}
-
-// Открыть один вход: обычный способ → (Windows) напрямую через Windows
-async function openInput(deviceId, label){
-  try{ const how = await openChromium(deviceId); diag("«" + label + "» открыт — " + how + "."); return how; }
-  catch(e){ diag("«" + label + "»: обычный способ — " + errText(e)); stopAudio(); }
-  if(CAN_WAVEIN()){
-    try{ const how = await openWaveIn(deviceId ? label : ""); diag("«" + label + "» открыт — " + how + "."); return how; }
-    catch(e){ diag("«" + label + "»: напрямую через Windows — " + errText(e)); stopAudio(); }
-  }
-  throw new Error("«" + label + "» не открылся");
-}
-
-async function startAudio(){
-  audioDiag = [];
-  const sel = $('selDev'), v = sel.value;
-  if(NATIVE){ try{ if(!(await window.TC_NATIVE.micAccess())) diag("система не дала разрешение на микрофон (macOS: Защита и безопасность → Микрофон)."); }catch(e){} }
+  const ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint:"interactive"});
+  try{ await ctx.resume(); }catch(e){}
+  const src = ctx.createMediaStreamSource(stream);
+  const sink = ctx.createGain(); sink.gain.value = 0; sink.connect(ctx.destination);   // ничего не выводим
+  let node = null, how = "";
   try{
-    let how;
-    if(v !== AUTO_DEV){
-      const label = (sel.selectedOptions[0] || {}).textContent || "вход";
-      how = (v ? label : "Вход по умолчанию") + " · " + await openInput(v, v ? label : "Вход по умолчанию");
-    } else {
-      // Авто: последний вход с LTC → USB/линейные → остальные → вход по умолчанию
-      let last = ""; try{ last = localStorage.getItem('tcsync.ltcDev') || ""; }catch(e){}
-      const devs = [...sel.options].filter(o => o.value !== AUTO_DEV).map(o => ({id:o.value, label:o.value ? o.textContent : "Вход по умолчанию"}));
-      const score = d => d.id && d.id === last ? 0 : !d.id ? 4 : /usb|line|линей|interface|scarlett|focusrite|behringer|motu|rme/i.test(d.label) ? 1 : /realtek|набор микрофонов|microphone array|webcam|камер/i.test(d.label) ? 3 : 2;
-      const order = devs.sort((a, b) => score(a) - score(b));
-      $('btnAudio').textContent = "Поиск LTC…";
-      let firstOk = null;
-      for(const d of order){
-        let h; try{ h = await openInput(d.id, d.label); }catch(e){ continue; }
-        if(!firstOk) firstOk = d;
-        const t0 = performance.now();
-        while(performance.now() - t0 < 2500 && !audio.frames) await new Promise(r => setTimeout(r, 100));
-        if(audio.frames){ diag("LTC найден на входе «" + d.label + "»."); try{ localStorage.setItem('tcsync.ltcDev', d.id); }catch(e){} how = d.label + " · " + h; break; }
-        diag("на входе «" + d.label + "» LTC нет.");
-        stopAudio();
-      }
-      if(!how){
-        if(!firstOk) throw new Error("ни один вход не открылся");
-        diag("LTC пока не найден — слушаю «" + firstOk.label + "». Если LTC придёт на другой вход, выберите его в списке.");
-        how = firstOk.label + " · " + await openInput(firstOk.id, firstOk.label);
-      }
-    }
-    audio.sim = false; audio.denied = ""; audio.how = how;
-    try{ localStorage.setItem('tcsync.audioDev', v); }catch(e){}
-    log("Аудиовход: " + how + " · канал " + $('selCh').value);
-    return true;
+    const url = URL.createObjectURL(new Blob([LTC_TAP_SRC], {type:"application/javascript"}));
+    await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+    node = new AudioWorkletNode(ctx, 'ltc-tap', {numberOfInputs:1, numberOfOutputs:1, outputChannelCount:[1], channelCount:2, channelCountMode:"explicit", channelInterpretation:"speakers"});
+    node.port.onmessage = e => audioBlock(e.data[0], e.data[1]);
+    how = "звуковой поток";
   }catch(e){
-    stopAudio();
-    audio.denied = errText(e);
-    const inFrame = (()=>{ try{ return window.top !== window; }catch(x){ return true; } })();
-    let text;
-    if(!NATIVE && inFrame) text = "В этом окне звуковой вход недоступен: страница открыта внутри другого окна (например, в Claude), и доступ к микрофону закрыт.\n\nLTC со звукового входа работает в программе для Windows и Mac и в браузере Chrome.";
-    else {
-      const tips = !NATIVE ? "• Разрешите микрофон для этой страницы (значок в адресной строке) и нажмите «▶ Слушать» ещё раз."
-        : isWin() ? "• Закройте программы, которые могут держать вход (LTC2OSC, Resolume Wire, DAW).\n• Параметры → Система → Звук → Громкость → «Сбросить» (сброс устройств для приложений).\n• Параметры → Конфиденциальность и защита → Микрофон: доступ для классических приложений включён.\n• Антивирус с защитой микрофона (Касперский, ESET и др.): добавьте Resolume TC Sync PRO в доверенные."
-        : "• Системные настройки → Защита и безопасность → Конфиденциальность → Микрофон: включите Resolume TC Sync PRO.";
-      text = "Что пробовала программа:\n" + audioDiag.map(t => "• " + t).join("\n") + "\n\nЧто проверить:\n" + tips;
-    }
-    askModal({title:"Аудиовход не открылся", text, buttons:[{label:"Скопировать диагностику", value:"copy"}, {label:"Понятно", value:true, cls:"btn-accent", def:true}]})
-      .then(r => { if(r === "copy") copyAudioDiag(); });
-    return false;
+    node = ctx.createScriptProcessor(1024, 2, 1);
+    node.onaudioprocess = e => { const b = e.inputBuffer, L = b.getChannelData(0); audioBlock(L, b.numberOfChannels > 1 ? b.getChannelData(1) : L); };
+    how = "ScriptProcessor";
   }
+  src.connect(node); node.connect(sink);
+  const st = (stream.getAudioTracks()[0] || {getSettings:()=>({})}).getSettings();
+  Object.assign(audio, {ctx, stream, src, node, sink, dec: new LtcDecoder(ctx.sampleRate, onLtcFrame), frames:0, lastFrameAt:0, level:-60, peak:-60, blocks:0});
+  return label + " · " + ctx.sampleRate + " Гц · " + (st.channelCount || "?") + " к. · " + how;
 }
-async function copyAudioDiag(){
-  let devs = "";
-  try{ devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput").map(d => "  " + (d.label || d.deviceId.slice(0, 8))).join("\n"); }catch(e){ devs = "  (недоступно)"; }
-  let win = "";
-  if(CAN_WAVEIN()){ try{ const r = await window.TC_NATIVE.waveInList(); win = ((r && r.devices) || []).map(d => "  " + d.id + ": " + d.name + " (" + d.ch + " к.)").join("\n") + (r && r.error ? "\n  ошибка: " + r.error : ""); }catch(e){ win = "  (недоступно)"; } }
-  const txt = ["Resolume TC Sync PRO " + APP_VERSION + " · " + (NATIVE ? (isWin() ? "Windows" : "Mac") + " (программа)" : "браузер"),
-    navigator.userAgent, "Выбран вход: " + (($('selDev').selectedOptions[0] || {}).textContent || "?") + " · канал " + $('selCh').value,
-    "Входы (Chromium):\n" + devs, CAN_WAVEIN() ? "Входы Windows (waveIn):\n" + win : "", "Попытка:\n" + audioDiag.map(t => "  " + t).join("\n")].filter(Boolean).join("\n");
-  try{ await navigator.clipboard.writeText(txt); toast("Диагностика скопирована — вставьте её в чат"); }
-  catch(e){ askModal({title:"Диагностика звука", text:"Скопируйте текст:", area: txt, buttons:[{label:"Закрыть", value:true}]}); }
-}
+
 function stopAudio(){
-  if(audio.native){ audio.native = false; try{ window.TC_NATIVE.waveInStop(); }catch(e){} }
-  try{ if(audio.node){ audio.node.onaudioprocess = null; audio.node.disconnect(); } }catch(e){}
+  try{ if(audio.node){ if(audio.node.port) audio.node.port.onmessage = null; audio.node.onaudioprocess = null; audio.node.disconnect(); } }catch(e){}
   try{ if(audio.src) audio.src.disconnect(); }catch(e){}
   try{ if(audio.stream) audio.stream.getTracks().forEach(t => t.stop()); }catch(e){}
   try{ if(audio.ctx) audio.ctx.close(); }catch(e){}
-  Object.assign(audio, {ctx:null, stream:null, node:null, src:null, dec:null, sim:false, lastFrameAt:0});
+  Object.assign(audio, {ctx:null, stream:null, src:null, node:null, sink:null, dec:null, lastFrameAt:0, level:-60});
 }
+
+// Почему вход не открылся — по типу ошибки
+function audioErrHint(e){
+  const n = e && e.name;
+  const win = /Win/i.test(navigator.platform), mac = /Mac/i.test(navigator.platform);
+  if(n === "NotAllowedError" || n === "SecurityError")
+    return !NATIVE ? "Браузер не дал доступ к звуку: разрешите микрофон для этой страницы (значок в адресной строке)."
+      : mac ? "macOS не дала доступ: Системные настройки → Защита и безопасность → Конфиденциальность → Микрофон → включите Resolume TC Sync PRO."
+      : "Windows не дала доступ: Параметры → Конфиденциальность и защита → Микрофон → включите доступ для классических приложений.";
+  if(n === "NotReadableError" || n === "AbortError")
+    return win ? "Windows не смогла запустить вход. Обычно: вход держит другая программа в монопольном режиме (LTC2OSC, Wire, DAW), его блокирует антивирус (Касперский и т. п.), или сбой драйвера. Проверьте тестовой программой TC Sync Audio Test."
+               : "Система не смогла запустить вход: он занят другой программой или сбой драйвера.";
+  if(n === "NotFoundError" || n === "OverconstrainedError") return "Вход не найден: нажмите 🔄 и выберите вход заново.";
+  if(n === "NotSupportedError") return "В этом окне звук недоступен (например, внутри Claude). Откройте программу для Windows / Mac или страницу в Chrome.";
+  return "";
+}
+
+async function startAudio(){
+  audioLog = [];
+  if(NATIVE){ try{ if(!(await window.TC_NATIVE.micAccess())) aLog("система не дала разрешение на микрофон."); }catch(e){} }
+  const sel = $('selDev'), v = sel.value;
+  let lastErr = null;
+  const tryOpen = async (id, label) => {
+    try{ const info = await openInput(id, label); aLog("«" + label + "» открыт: " + info); return info; }
+    catch(e){ lastErr = e; aLog("«" + label + "» не открылся — " + errStr(e)); stopAudio(); return ""; }
+  };
+  let info = "";
+  if(v !== AUDIO_AUTO){
+    const label = v ? ((sel.selectedOptions[0] || {}).textContent || "вход") : "Вход по умолчанию";
+    info = await tryOpen(v, label);
+  } else {
+    // Авто: вход, где LTC был в прошлый раз → USB / линейные → остальные → вход по умолчанию
+    let last = ""; try{ last = localStorage.getItem('tcsync.ltcDev') || ""; }catch(e){}
+    const rank = d => d.id && d.id === last ? 0 : !d.id ? 4
+      : /usb|line|линей|interface|scarlett|focusrite|behringer|motu|rme|audient|presonus/i.test(d.label) ? 1
+      : /realtek|набор микрофонов|microphone array|webcam|камер/i.test(d.label) ? 3 : 2;
+    const order = [...sel.options].filter(o => o.value !== AUDIO_AUTO)
+      .map(o => ({id:o.value, label:o.value ? o.textContent : "Вход по умолчанию"})).sort((a, b) => rank(a) - rank(b));
+    $('btnAudio').textContent = "Поиск LTC…";
+    let firstOk = null;
+    for(const d of order){
+      const i = await tryOpen(d.id, d.label);
+      if(!i) continue;
+      if(!firstOk) firstOk = d;
+      const t0 = performance.now();
+      while(performance.now() - t0 < 2500 && !audio.frames) await new Promise(r => setTimeout(r, 100));
+      if(audio.frames){ aLog("LTC найден на входе «" + d.label + "»."); try{ localStorage.setItem('tcsync.ltcDev', d.id); }catch(e){} info = i; break; }
+      aLog("на входе «" + d.label + "» LTC нет.");
+      stopAudio();
+    }
+    if(!info && firstOk){
+      aLog("LTC пока не найден — слушаю «" + firstOk.label + "». Если LTC придёт на другой вход, выберите его в списке.");
+      info = await tryOpen(firstOk.id, firstOk.label);
+    }
+  }
+  if(info){
+    audio.error = ""; audio.info = info;
+    try{ localStorage.setItem('tcsync.audioDev', v); }catch(e){}
+    log("Аудиовход: " + info + " · канал " + $('selCh').value);
+    return true;
+  }
+  audio.error = errStr(lastErr);
+  const hint = audioErrHint(lastErr);
+  askModal({title:"Аудиовход не открылся",
+    text: "Что пробовала программа:\n" + audioLog.map(t => "• " + t).join("\n") + (hint ? "\n\n" + hint : ""),
+    buttons:[{label:"Скопировать диагностику", value:"copy"}, {label:"Понятно", value:true, cls:"btn-accent", def:true}]})
+    .then(r => { if(r === "copy") copyAudioDiag(); });
+  return false;
+}
+
+async function copyAudioDiag(){
+  let devs = "";
+  try{ devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput").map(d => "  " + (d.label || "(без названия)")).join("\n"); }catch(e){ devs = "  недоступно: " + errStr(e); }
+  const txt = ["Resolume TC Sync PRO " + APP_VERSION + " · " + (NATIVE ? "программа" : "браузер") + " · " + navigator.platform, navigator.userAgent,
+    "Выбран: " + (($('selDev').selectedOptions[0] || {}).textContent || "?") + " · канал " + $('selCh').value,
+    "Входы:\n" + devs, "Попытка:\n" + audioLog.map(t => "  " + t).join("\n")].join("\n");
+  try{ await navigator.clipboard.writeText(txt); toast("Диагностика скопирована — вставьте её в чат"); }
+  catch(e){ askModal({title:"Диагностика звука", text:"Скопируйте текст:", area: txt, buttons:[{label:"Закрыть", value:true}]}); }
+}
+
 function ltcLive(now){
   if(!state.audioRunning) return false;
-  if(audio.sim) return true;
   return audio.lastFrameAt > 0 && now - audio.lastFrameAt < (1000 / (audio.fps || state.fps)) * 3 + 40;
 }
 
+// Индикатор уровня: быстрый подъём, плавный спад
 let vuDb = -60;
 const vuFill = $('vuFill'), vuLabel = $('vuLabel');
 setInterval(()=>{
-  if(state.audioRunning && audio.sim) vuDb = Math.max(-60, Math.min(0, vuDb + (Math.random()*8 - 4)));
-  else if(state.audioRunning) vuDb = Math.max(audio.level, vuDb - 3);   // быстрый подъём, плавный спад
-  else vuDb = Math.max(-60, vuDb - 2);
+  vuDb = state.audioRunning ? Math.max(audio.level, vuDb - 3) : Math.max(-60, vuDb - 2);
   vuFill.style.width = ((vuDb + 60) / 60) * 100 + "%";
   vuLabel.textContent = vuDb.toFixed(1) + " dB";
 }, 80);
@@ -2701,20 +2695,20 @@ function setAudioBtn(on){
   btn.className = on ? "btn-warn" : "btn-accent";
 }
 $('btnAudio').addEventListener('click', async ()=>{
-  if(state.audioRunning){
-    state.audioRunning = false; stopAudio(); setAudioBtn(false); log("Аудиовход остановлен.");
-    return;
-  }
+  if(state.audioRunning){ state.audioRunning = false; stopAudio(); setAudioBtn(false); log("Аудиовход остановлен."); return; }
   $('btnAudio').disabled = true;
   const ok = await startAudio();
   $('btnAudio').disabled = false;
   state.audioRunning = ok; setAudioBtn(ok);
-  if(ok && !$('rbExt').checked) toast("Таймкод по LTC: выберите «ВНЕШНИЙ (LTC)»");
+  if(ok && !$('rbExt').checked) toast("Таймкод по LTC: выберите источник «LTC»");
 });
 $('selDev').addEventListener('change', async ()=>{
-  if(!state.audioRunning || audio.sim) return;
+  try{ localStorage.setItem('tcsync.audioDev', $('selDev').value); }catch(e){}
+  if(!state.audioRunning) return;
   stopAudio();
+  $('btnAudio').disabled = true;
   const ok = await startAudio();
+  $('btnAudio').disabled = false;
   state.audioRunning = ok; setAudioBtn(ok);
 });
 $('selCh').addEventListener('change', ()=>{ try{ localStorage.setItem('tcsync.audioCh', $('selCh').value); }catch(e){} log("Канал LTC: " + $('selCh').value); });
@@ -2722,6 +2716,7 @@ $('btnRefreshDevices').addEventListener('click', async ()=>{
   const n = await refreshAudioDevices(true);
   log("Аудиовходов найдено: " + n); toast(n ? "Аудиовходов: " + n : "Аудиовходы недоступны");
 });
+
 
 function resetTcRuntime(){
   state.prevActiveFrame = null;
@@ -2834,11 +2829,11 @@ function updateDisplays(now, intTc, extTcArr, extLive, extHold){
 
   const extStatus = $('extStatus'), extMain = $('extTcMain');
   if(extHold){ extStatus.textContent = "Holdover (инерция LTC)"; extStatus.className = "tc-status yellow"; extMain.style.color = "var(--yellow)"; }
-  else if(extLive){ extStatus.textContent = audio.sim ? "Симуляция LTC (браузер)" : "LTC OK · " + (audio.fps || "?") + " fps" + (audio.fps && Math.round(audio.fps) !== tcBase() ? " ≠ проект " + state.fps : ""); extStatus.className = "tc-status green"; extMain.style.color = "var(--accent)"; }
-  else { extStatus.textContent = state.audioRunning ? (audio.level > -45 ? "Звук есть, но это не LTC" : "Тишина на входе") : audio.denied ? "Нет доступа к звуку" : "Нет сигнала"; extStatus.title = state.audioRunning
+  else if(extLive){ extStatus.textContent = "LTC OK · " + (audio.fps || "?") + " fps" + (audio.fps && Math.round(audio.fps) !== tcBase() ? " ≠ проект " + state.fps : ""); extStatus.className = "tc-status green"; extMain.style.color = "var(--accent)"; }
+  else { extStatus.textContent = state.audioRunning ? (audio.level > -45 ? "Звук есть, но это не LTC" : "Тишина на входе") : audio.error ? "Нет доступа к звуку" : "Нет сигнала"; extStatus.title = state.audioRunning
       ? (audio.level > -45 ? "На вход приходит звук, но LTC в нём не распознан: проверьте канал L / R / MONO, отключите «Улучшения звука» и шумоподавление у этого входа в Windows, уберите перегруз (уровень ниже −3 dB)."
                            : "На выбранном входе тишина: выберите в списке вход, куда подключён LTC, проверьте канал L / R / MONO и кабель.")
-      : (audio.denied || ""); extStatus.className = "tc-status red"; extMain.style.color = "#7b8698"; }
+      : (audio.error || ""); extStatus.className = "tc-status red"; extMain.style.color = "#7b8698"; }
 
   if(now - lastCountdownUpdate > 200 || !state.nextCue){
     lastCountdownUpdate = now;
@@ -2872,7 +2867,6 @@ function tick(){
   const extLive = ltcLive(now);
   let extTcArr = state.extTc, extHold = false;
   if(extLive){
-    if(audio.sim) state.extTc = framesToTc(Math.floor((Date.now()/1000) * state.fps), base);  // симуляция: LTC = часы
     extTcArr = state.extTc;
     state.holdFrames = tcToFrames(extTcArr, base);
     state.lastRealTime = now;
@@ -3153,6 +3147,15 @@ async function runUpdate(){
 $('tcVer').addEventListener('click', ()=> updInfo ? askUpdate() : checkUpdate(true));
 
 /* ---------- Самопроверка сборки (вызывает оболочка при TC_SELFTEST) ---------- */
+// Самопроверка сборки: открыть вход по умолчанию по полной схеме и измерить уровень
+window.tcSelfTestAudio = async () => {
+  try{
+    const info = await openInput("", "Вход по умолчанию");
+    await new Promise(r => setTimeout(r, 2500));
+    const r = {ok: audio.blocks > 20, info, blocks: audio.blocks, level: Math.round(audio.peak * 10) / 10};
+    stopAudio(); return r;
+  }catch(e){ stopAudio(); return {ok:false, error: errStr(e)}; }
+};
 window.tcSelfTestLtc = () => {
   const res = {};
   for(const fps of [25, 30]){

@@ -1,0 +1,42 @@
+name: Тест звука (TC Sync Audio Test)
+
+# Маленькая программа для проверки звукового входа: Windows, без установки.
+# Выкладывается отдельным выпуском audiotest (пометка «предварительный», не мешает обновлениям TC Sync).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "tools/audiotest/**"
+      - ".github/workflows/audiotest.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Сборка
+        working-directory: tools/audiotest
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win portable --x64 --publish never
+      - name: Выпуск audiotest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          cp tools/audiotest/index.html "tools/audiotest/dist/TC-Sync-Audio-Test-browser.html"
+          gh release delete audiotest --yes --cleanup-tag 2>/dev/null || true
+          gh release create audiotest tools/audiotest/dist/TC-Sync-Audio-Test.exe "tools/audiotest/dist/TC-Sync-Audio-Test-browser.html" \
+            --title "TC Sync Audio Test — проверка звукового входа" \
+            --notes "Windows: TC-Sync-Audio-Test.exe (без установки). Страница для браузера Chrome: TC-Sync-Audio-Test-browser.html. Сборка ${{ github.run_number }}." \
+            --prerelease --latest=false --target "$GITHUB_SHA"
