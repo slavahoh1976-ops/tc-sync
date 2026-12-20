@@ -344,9 +344,7 @@ app.commandLine.appendSwitch("disable-renderer-backgrounding");
 // Звук со входа читаем без этой изоляции — так же, как настройка AudioSandboxEnabled=false в Chrome.
 // Совместимый режим (перезапуск с WaveIn в Chromium) больше не используется — сбрасываем, если остался от 4.8.3.
 try { require("fs").unlinkSync(require("path").join(app.getPath("userData"), "audio-mode.json")); } catch (x) { /* нет файла */ }
-if (process.platform === "win32") {
-  app.commandLine.appendSwitch("disable-features", "AudioServiceSandbox,AudioServiceOutOfProcess");
-}
+// Звук — стандартная схема Electron/Chromium (как у Discord, Teams); запасной путь на Windows — прямой вход waveIn ниже.
 
 // ---- ПРЯМОЙ ЗВУКОВОЙ ВХОД WINDOWS (waveIn, в обход Chromium) ----
 // Нужен, когда Chromium не может открыть вход («Could not start audio source»), а обычные программы — могут.
