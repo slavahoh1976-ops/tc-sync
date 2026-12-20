@@ -412,12 +412,20 @@ public static class TcWaveIn {
     return 0;
   }
 }`;
+// Помощник собирается один раз в DLL (в %TEMP%, имя зависит от кода) — следующие запуски мгновенные
+const WAVEIN_DLL = "tc-sync-wavein-" + require("crypto").createHash("sha1").update(WAVEIN_CS).digest("hex").slice(0, 10) + ".dll";
 const WAVEIN_PS = `param([string]$mode = "list", [int]$dev = -1)
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-Add-Type -TypeDefinition @'
+$dll = Join-Path $env:TEMP "${WAVEIN_DLL}"
+if (-not (Test-Path $dll)) {
+  try { Add-Type -TypeDefinition @'
 ${WAVEIN_CS}
-'@
+'@ -OutputAssembly $dll -OutputType Library } catch { }
+}
+if (Test-Path $dll) { Add-Type -Path $dll } else { Add-Type -TypeDefinition @'
+${WAVEIN_CS}
+'@ }
 if ($mode -eq "list") { [Console]::Out.Write([TcWaveIn]::List()); exit 0 }
 foreach ($fmt in @(@(48000,2), @(48000,1), @(44100,2), @(44100,1))) {
   $r = [TcWaveIn]::Capture($dev, $fmt[0], $fmt[1])

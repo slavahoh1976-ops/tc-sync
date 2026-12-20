@@ -919,7 +919,7 @@
 
 <script>
 const APP_NAME = "Resolume_TC_Sync_PRO";
-const APP_VERSION = "4.8.4";
+const APP_VERSION = "4.8.5";
 const APP_REPO = "slavahoh1976-ops/tc-sync";
 // Настольная версия (Windows / Mac): оболочка даёт мост TC_NATIVE — OSC по UDP, ping, поиск Resolume, сохранение, обновление
 const NATIVE = !!window.TC_NATIVE;
@@ -1145,6 +1145,7 @@ class LtcDecoder {
     this.sampleNo = 0;
     this.frameIntervals = [];
     this.fps = 0;
+    this.prevTc = null; this.pending = null; this.recent = [];
   }
   pushBit(b){
     this.bits.copyWithin(0, 1);
@@ -1155,18 +1156,50 @@ class LtcDecoder {
     const v = (from, n) => { let x = 0; for(let i = 0; i < n; i++) x |= this.bits[from + i] << i; return x; };
     const ff = v(0,4) + 10*v(8,2), ss = v(16,4) + 10*v(24,3), mm = v(32,4) + 10*v(40,3), hh = v(48,4) + 10*v(56,2);
     if(ff > 29 || ss > 59 || mm > 59 || hh > 23) return;
-    // частота кадров по расстоянию между кадрами
-    if(this.lastFrameSample >= 0){
-      const d = this.sampleNo - this.lastFrameSample;
-      this.frameIntervals.push(d);
-      if(this.frameIntervals.length > 12) this.frameIntervals.shift();
-      const avg = this.frameIntervals.reduce((a,b) => a + b, 0) / this.frameIntervals.length;
-      const f = this.sr / avg;
-      this.fps = [24, 25, 29.97, 30].reduce((best, c) => Math.abs(c - f) < Math.abs(best - f) ? c : best, 25);
-    }
-    this.lastFrameSample = this.sampleNo;
+    const now = this.sampleNo, tc = [hh, mm, ss, ff], drop = !!this.bits[10];
     this.nbits = 0;
-    this.onFrame([hh, mm, ss, ff], { drop: !!this.bits[10], fps: this.fps });
+    const prev = this.prevTc, base = this.base || 30;
+    // кадр продолжает предыдущий? (тот же час/мин/сек и ff+1, либо следующая секунда и ff=0)
+    const isNext = (a, b) => {
+      if(!a) return false;
+      if(b[0] === a[0] && b[1] === a[1] && b[2] === a[2]) return b[3] === a[3] + 1;
+      const sa = a[0]*3600 + a[1]*60 + a[2], sb = b[0]*3600 + b[1]*60 + b[2];
+      return (sb === sa + 1 || (sa === 86399 && sb === 0)) && b[3] === 0 && a[3] >= 22;
+    };
+    const consecutive = isNext(prev, tc);
+    // 1) частота кадров по номерам кадров: наибольший номер подтверждённого кадра за последние 2,5 с
+    //    (24 есть → 25 fps; 25…29 → 30/29.97; только 23 и не меньше двух раз → 24 fps)
+    if(consecutive) this.recent.push([now, tc[3]]);
+    while(this.recent.length && now - this.recent[0][0] > this.sr * 2.5) this.recent.shift();
+    let seenMax = -1, n23 = 0;
+    for(const r of this.recent){ if(r[1] > seenMax) seenMax = r[1]; if(r[1] === 23) n23++; }
+    // 2) время между соседними кадрами — только чтобы отличить 29.97 от 30
+    const sameSecNext = prev && tc[0] === prev[0] && tc[1] === prev[1] && tc[2] === prev[2] && tc[3] === prev[3] + 1;
+    if(sameSecNext && this.lastFrameSample >= 0){
+      this.frameIntervals.push(now - this.lastFrameSample);
+      if(this.frameIntervals.length > 300) this.frameIntervals.shift();
+    }
+    const avg = this.frameIntervals.length ? this.frameIntervals.reduce((x, y) => x + y, 0) / this.frameIntervals.length : 0;
+    const f = avg ? this.sr / avg : 0;
+    let fps = this.fps;
+    if(seenMax >= 25){   // 30 или 29.97: с гистерезисом, чтобы не дрожало
+      if(!f || this.frameIntervals.length < 20) fps = (fps === 29.97 || fps === 30) ? fps : 30;
+      else if(f < 29.982) fps = 29.97; else if(f > 29.988) fps = 30; else if(fps !== 29.97 && fps !== 30) fps = 30;
+    }
+    else if(seenMax === 24) fps = 25;
+    else if(seenMax === 23 && n23 >= 2) fps = 24;
+    else if(!fps && f) fps = [24, 25, 29.97, 30].reduce((best, c) => Math.abs(c - f) < Math.abs(best - f) ? c : best, 25);
+    this.fps = fps;
+    this.lastFrameSample = now;
+    this.prevTc = tc;
+    // 3) защита от ложных скачков: разрыв принимаем, только если следующий кадр его подтверждает
+    if(!consecutive && prev){
+      const pend = this.pending;
+      this.pending = tc;
+      if(!(pend && isNext(pend, tc))) return;
+    }
+    this.pending = null;
+    this.onFrame(tc, { drop, fps: this.fps });
   }
   edge(len){
     const T = this.bitT;
@@ -2451,8 +2484,28 @@ $('btnScanResolume').addEventListener('click', async (e)=>{
    Звук с выбранного входа → декодер LTC (канал L / R / сумма). В программе работает всегда;
    в браузере — если он дал доступ к микрофону; иначе программа прямо сообщает, что доступа нет. */
 const audio = { ctx:null, stream:null, node:null, src:null, dec:null, lastFrameAt:0, sim:false, level:-60, fps:0, frames:0 };
+// Windows-программа: звук берём напрямую через Windows (waveIn) — так же, как обычные звуковые программы
+const WIN_NATIVE = () => NATIVE && !!window.TC_NATIVE.waveInList && /Win/i.test(navigator.platform);
+let winInputs = [];
 async function refreshAudioDevices(ask){
   const sel = $('selDev'), cur = sel.value;
+  if(WIN_NATIVE()){
+    try{
+      const r = await window.TC_NATIVE.waveInList();
+      winInputs = (r && r.devices) || [];
+      if(r && !r.ok && r.error) log("Входы Windows: " + r.error);
+    }catch(e){ winInputs = []; log("Входы Windows недоступны: " + (e.message || e)); }
+    if(winInputs.length){
+      sel.innerHTML = "";
+      const a = document.createElement('option'); a.value = ""; a.textContent = "Авто — найти вход с LTC"; sel.appendChild(a);
+      winInputs.forEach(d => { const o = document.createElement('option'); o.value = "wi:" + d.name; o.textContent = d.name; sel.appendChild(o); });
+      let want = cur;
+      if(!want){ try{ want = localStorage.getItem('tcsync.audioDev') || ""; }catch(e){} }
+      if([...sel.options].some(o => o.value === want)) sel.value = want;
+      try{ const ch = localStorage.getItem('tcsync.audioCh'); if(ch) $('selCh').value = ch; }catch(e){}
+      return winInputs.length;
+    }
+  }
   let list = [];
   // Разрешение спрашиваем отдельно: если вход по умолчанию занят или не запускается,
   // список устройств всё равно читаем — тогда можно выбрать нужный вход напрямую.
@@ -2488,19 +2541,7 @@ function processAudio(L, R){
   if(audio.dec) audio.dec.process(buf);
 }
 // Прямой вход Windows: PCM 16 бит из помощника waveIn
-async function startWaveIn(){
-  const label = ($('selDev').selectedOptions[0] || {}).textContent || "";
-  let dev = -1, name = "вход Windows по умолчанию";
-  try{
-    const r = await window.TC_NATIVE.waveInList();
-    const list = (r && r.devices) || [];
-    if(r && !r.ok && r.error) log("Прямой вход Windows: список — " + r.error);
-    const norm = t => String(t || "").toLowerCase().replace(/\s+/g, " ").trim();
-    const want = norm(label);
-    const m = $('selDev').value && list.find(d => d.name && (want.startsWith(norm(d.name)) || norm(d.name).startsWith(want.slice(0, 31))));
-    if(m){ dev = m.id; name = m.name; }
-    log("Прямой вход Windows: входов " + list.length + (list.length ? " (" + list.map(d => d.name).join(", ") + ")" : "") + ", беру «" + name + "».");
-  }catch(e){ log("Прямой вход Windows: список недоступен — " + (e.message || e)); }
+async function startWaveIn(dev, name){
   const r = await window.TC_NATIVE.waveInStart(dev);
   if(!r || !r.ok) throw Object.assign(new Error((r && r.error) || "прямой вход Windows не открылся"), {name: "WaveInError"});
   audio.native = true;
@@ -2527,6 +2568,42 @@ async function startWaveIn(){
   });
   return name + " · " + r.rate + " Гц · " + (chs > 1 ? "стерео" : "моно") + " · напрямую через Windows";
 }
+// Windows: выбранный вход, а в режиме «Авто» — перебор входов, пока не найдётся LTC
+async function startWindowsInput(){
+  if(!winInputs.length) await refreshAudioDevices(false);
+  if(!winInputs.length) throw new Error("Windows не сообщила ни одного звукового входа");
+  const v = $('selDev').value;
+  const byName = n => winInputs.find(d => d.name === n);
+  if(v.startsWith("wi:")){
+    const d = byName(v.slice(3));
+    if(!d) throw new Error("вход «" + v.slice(3) + "» не найден — нажмите 🔄");
+    return await startWaveIn(d.id, d.name);
+  }
+  // Авто: сначала вход, где LTC был в прошлый раз, затем USB / линейные, затем остальные
+  let last = ""; try{ last = localStorage.getItem('tcsync.ltcDevName') || ""; }catch(e){}
+  const score = d => (d.name === last ? 0 : /usb|line|линей|in\b|вход/i.test(d.name) ? 1 : /микрофон|mic/i.test(d.name) && /realtek|набор/i.test(d.name) ? 3 : 2);
+  const order = winInputs.slice().sort((a, b) => score(a) - score(b));
+  $('btnAudio').textContent = "Поиск LTC…";
+  let firstOpen = null, lastErr = null;
+  for(const d of order){
+    let info;
+    try{ info = await startWaveIn(d.id, d.name); }catch(e){ lastErr = e; log("Вход «" + d.name + "» не открылся: " + (e.message || e)); continue; }
+    if(!firstOpen) firstOpen = d;
+    const t0 = performance.now();
+    while(performance.now() - t0 < 2500 && !audio.frames) await new Promise(r => setTimeout(r, 100));
+    if(audio.frames){
+      log("LTC найден на входе «" + d.name + "».");
+      try{ localStorage.setItem('tcsync.ltcDevName', d.name); }catch(e){}
+      return info;
+    }
+    log("На входе «" + d.name + "» LTC нет.");
+    stopAudio();
+  }
+  if(!firstOpen) throw lastErr || new Error("ни один вход Windows не открылся");
+  const pick = order.find(d => d === firstOpen);
+  log("LTC пока не найден ни на одном входе — слушаю «" + pick.name + "». Выберите вход вручную, если LTC придёт на другой.");
+  return await startWaveIn(pick.id, pick.name);
+}
 function onLtcFrame(tc, info){
   state.extTc = tc;
   audio.lastFrameAt = performance.now();
@@ -2534,7 +2611,20 @@ function onLtcFrame(tc, info){
   audio.frames++;
 }
 async function startAudio(){
-  const devId = $('selDev').value;
+  if(WIN_NATIVE()){
+    try{
+      const info = await startWindowsInput();
+      audio.sim = false; audio.denied = "";
+      try{ localStorage.setItem('tcsync.audioDev', $('selDev').value); }catch(e){}
+      log("Аудиовход: " + info + " · канал " + $('selCh').value);
+      return true;
+    }catch(e){
+      stopAudio();
+      log("Прямой вход Windows: " + (e.message || e) + " — пробую через Chromium.");
+      audio.triedWaveIn = true;
+    }
+  }
+  const devId = $('selDev').value.startsWith("wi:") ? "" : $('selDev').value;
   try{
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("нет доступа к звуку");
     if(NATIVE && !(await window.TC_NATIVE.micAccess())) throw new Error("нет разрешения на микрофон (Системные настройки → Защита и безопасность → Микрофон)");
@@ -2568,10 +2658,10 @@ async function startAudio(){
       }
     }
     // Chromium не открыл ни один вход — на Windows берём звук напрямую (waveIn), как обычные звуковые программы
-    if(!audio.stream && NATIVE && window.TC_NATIVE.waveInStart && /Win/i.test(navigator.platform)){
+    if(!audio.stream && NATIVE && window.TC_NATIVE.waveInStart && /Win/i.test(navigator.platform) && !audio.triedWaveIn){
       log("Chromium не открыл звуковой вход — пробую напрямую через Windows (waveIn)…");
       try{
-        const info = await startWaveIn();
+        const info = await startWaveIn(-1, "вход Windows по умолчанию");
         audio.sim = false; audio.denied = "";
         try{ localStorage.setItem('tcsync.audioDev', $('selDev').value); }catch(e){}
         log("Аудиовход: " + info + " · канал " + $('selCh').value);
@@ -2666,7 +2756,7 @@ $('btnAudio').addEventListener('click', async ()=>{
     state.audioRunning = false; stopAudio(); setAudioBtn(false); log("Аудиовход остановлен.");
     return;
   }
-  $('btnAudio').disabled = true;
+  $('btnAudio').disabled = true; audio.triedWaveIn = false;
   const ok = await startAudio();
   $('btnAudio').disabled = false;
   state.audioRunning = ok; setAudioBtn(ok);

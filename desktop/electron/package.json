@@ -1,7 +1,7 @@
 {
   "name": "tc-sync",
   "productName": "Resolume TC Sync PRO",
-  "version": "4.8.4",
+  "version": "4.8.5",
   "description": "Resolume TC Sync PRO — запуск пресетов Resolume по таймкоду LTC и времени ПК",
   "author": "VIDEO LAND",
   "license": "UNLICENSED",
