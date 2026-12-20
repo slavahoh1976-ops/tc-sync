@@ -377,7 +377,15 @@
   .hclock .row{gap:calc(8 * var(--k));} .hclock .pc-date{font-size:calc(13.5 * var(--k));} .hclock .pc-dow{font-size:calc(13.5 * var(--k));}
   .menu-wrap{position:relative;}
   #menuBtn{height:calc(40 * var(--k)); padding:0 calc(14 * var(--k));}
-  #menuBtn.has-upd{background:var(--green); color:#062b0d; border-color:var(--green); animation:verUpd 1.6s ease-in-out infinite;}
+  /* фирменная кнопка версии (как в «Генераторе масок»): стрелка + номер, мигает, если вышла новая */
+  .verb{display:inline-flex; align-items:center; gap:calc(6 * var(--k)); flex:none; height:calc(40 * var(--k)); padding:0 calc(12 * var(--k));
+    font:600 calc(15 * var(--k)) Consolas,monospace; color:#8c9bab; white-space:nowrap;}
+  .verb .upd-ic{width:calc(15 * var(--k)); height:calc(15 * var(--k)); flex:none;}
+  .verb:hover{color:#fff;}
+  .verb.has-upd{color:#fff; border-color:var(--accent); background:#0f2f36; animation:updBlink 1.2s ease-in-out infinite;}
+  @keyframes updBlink{50%{background:var(--accent); color:#06232a;}}
+  .verb.busy .upd-ic{animation:updSpin 1s linear infinite;}
+  @keyframes updSpin{to{transform:rotate(360deg);}}
   .menu{position:absolute; right:0; top:calc(100% + calc(8 * var(--k))); z-index:450; display:none; flex-direction:column; gap:calc(6 * var(--k)); width:calc(270 * var(--k)); padding:calc(10 * var(--k));
     background:#262626; border:1px solid #000; border-radius:calc(4 * var(--k)); box-shadow:0 calc(12 * var(--k)) calc(34 * var(--k)) rgba(0,0,0,.75);}
   .menu.open{display:flex;}
@@ -408,7 +416,7 @@
 
   .next-card .big{margin-top:0;}
   .cdbar{height:calc(8 * var(--k)); flex:none; background:#111; border:1px solid #000; border-radius:calc(4 * var(--k)); overflow:hidden;}
-  .cdbar i{display:block; height:100%; width:0; background:linear-gradient(90deg,#b86d14,var(--yellow)); transition:width .25s linear;}
+  .cdbar i{display:block; height:100%; width:0; background:linear-gradient(90deg,#b86d14,var(--yellow)); transition:width .1s linear;}
   .next-card #nextName{font-size:calc(23 * var(--k)); font-weight:700; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .next-card #nextTargetTime{font-size:calc(15 * var(--k)); color:var(--accent); font-family:Consolas,monospace;}
   .next-card .last{margin-top:auto; padding-top:calc(8 * var(--k)); border-top:1px solid var(--line-soft); font-size:calc(15 * var(--k));}
@@ -421,18 +429,32 @@
   .go-card small{font-size:calc(12.5 * var(--k)); font-weight:600; letter-spacing:.1em; opacity:.75;}
 
   /* ---- таймлайн ---- */
-  .tl{flex:none; height:calc(78 * var(--k)); padding:calc(8 * var(--k)) calc(12 * var(--k)); gap:calc(6 * var(--k));}
+  .tl{flex:none; height:calc(92 * var(--k)); padding:calc(8 * var(--k)) calc(12 * var(--k)); gap:calc(6 * var(--k));}
   .tl .cap{min-height:calc(16 * var(--k)); font-size:calc(11.5 * var(--k));}
   .tl-track{position:relative; flex:1; background:#121212; border:1px solid #000; border-radius:calc(3 * var(--k)); overflow:hidden; cursor:default;}
-  .tl-done{position:absolute; left:0; top:0; bottom:0; background:rgba(34,195,230,.08); pointer-events:none;}
+  .tl-done{position:absolute; left:0; top:0; bottom:0; width:100%; transform-origin:0 0; transform:scaleX(0); background:rgba(34,195,230,.08); pointer-events:none; will-change:transform;}
   .tl-m{position:absolute; top:0; bottom:0; width:calc(12 * var(--k)); margin-left:-calc(6 * var(--k)); cursor:pointer;}
   .tl-m::before{content:""; position:absolute; left:calc(5 * var(--k)); top:0; bottom:0; width:calc(2 * var(--k)); background:#5a5a5a;}
   .tl-m span{position:absolute; top:calc(4 * var(--k)); left:calc(9 * var(--k)); padding:0 calc(4 * var(--k)); border-radius:calc(2 * var(--k)); background:#121212; font:700 calc(12 * var(--k)) Consolas,monospace; color:#bdbdbd; white-space:nowrap;}
   .tl-m:hover span{color:#fff; background:#2c2c2c;}
+  .tl-m{cursor:grab; touch-action:none;}
+  body.locked .tl-m{cursor:pointer;}
+  .tl-m.drag{cursor:grabbing; z-index:3;} .tl-m.drag::before{background:#fff; width:calc(3 * var(--k));}
+  .tl-m.drag span{color:#111; background:#fff; box-shadow:0 0 calc(10 * var(--k)) rgba(255,255,255,.35);}
+  .tl-m.drag.fine span{background:var(--accent);}
   .tl-m.past::before{background:#2e6b34;} .tl-m.past span{color:#6fae74;}
   .tl-m.next::before{background:var(--yellow); width:calc(3 * var(--k));} .tl-m.next span{color:#111; background:var(--yellow);}
   .tl-m.sel span{color:#fff; background:var(--sel);}
-  .tl-head{position:absolute; top:0; bottom:0; width:calc(2 * var(--k)); margin-left:-calc(1 * var(--k)); background:var(--accent); box-shadow:0 0 calc(8 * var(--k)) var(--accent); pointer-events:none; z-index:2;}
+  .tl-head{position:absolute; left:0; top:0; bottom:0; width:calc(2 * var(--k)); background:var(--accent); will-change:transform; box-shadow:0 0 calc(8 * var(--k)) var(--accent); pointer-events:none; z-index:2;}
+  .tl-head::before{content:""; position:absolute; top:0; left:calc(-5 * var(--k) + 1px); border:calc(6 * var(--k)) solid transparent; border-top:calc(8 * var(--k)) solid var(--accent); border-bottom:0;}
+  .tl-scroll{position:relative; flex:none; height:calc(12 * var(--k)); background:#121212; border:1px solid #000; border-radius:calc(6 * var(--k)); cursor:pointer; overflow:hidden;}
+  .tl-thumb{position:absolute; top:0; bottom:0; left:0; width:100%; border-radius:calc(6 * var(--k)); background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.10); box-sizing:border-box;}
+  .tl-scroll.zoom .tl-thumb{background:rgba(34,195,230,.28); border-color:var(--accent); cursor:grab;}
+  .tl-scroll.zoom .tl-thumb:active{cursor:grabbing;}
+  .tl-sc-cue-wrap{position:absolute; inset:0; pointer-events:none;}
+  .tl-sc-cue-wrap i{position:absolute; top:calc(2 * var(--k)); bottom:calc(2 * var(--k)); width:2px; margin-left:-1px; background:#6a6a6a;}
+  .tl-sc-cue-wrap i.next{background:var(--yellow);}
+  .tl-sc-head{position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; background:var(--accent); z-index:2; pointer-events:none;}
   .tl-lab{position:absolute; bottom:calc(2 * var(--k)); font:calc(11.5 * var(--k)) Consolas,monospace; color:var(--dim); pointer-events:none;}
   .tl-lab.r{right:calc(6 * var(--k));} .tl-lab.l{left:calc(6 * var(--k));}
   .tl-empty{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:calc(13 * var(--k)); color:var(--dim);}
@@ -461,9 +483,10 @@
   .chip.sel{border-color:var(--accent);}
   .foot .log{flex:1; height:auto;}
   @media (max-width:1450px){ .brand{display:none;} .hd-lbl{display:none;} }
+  @media (max-width:1400px){ .hd .fps-seg button{min-width:calc(44 * var(--k));} .hd .tg{padding:0 calc(9 * var(--k));} .verb{padding:0 calc(9 * var(--k));} }
   @media (max-width:1250px){ .hd .tg{padding:0 calc(8 * var(--k));} .hlogo{height:calc(30 * var(--k));} }
   @media (max-height:860px){
-    .tl{height:calc(50 * var(--k)); padding:calc(6 * var(--k)) calc(10 * var(--k));} .tl .cap{display:none;}
+    .tl{height:calc(72 * var(--k)); padding:calc(6 * var(--k)) calc(10 * var(--k));} .tl .cap{display:none;}
     .foot{height:calc(50 * var(--k));}
     .card{padding:calc(8 * var(--k)) calc(12 * var(--k)) calc(10 * var(--k)); gap:calc(6 * var(--k));}
     .big{padding:calc(8 * var(--k)) calc(6 * var(--k)) calc(7 * var(--k));}
@@ -506,6 +529,7 @@
     <div class="pc-time" id="pcTime">00:00:00</div>
     <div class="row"><span class="pc-date" id="pcDate">—</span><span class="pc-dow" id="pcDow">—</span></div>
   </div>
+  <button class="verb" id="tcVer" type="button" title="Версия — нажмите, чтобы проверить обновления"><svg class="upd-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="tcVerNo"></span></button>
   <div class="menu-wrap">
     <button id="menuBtn" type="button">☰ Проект</button>
     <div class="menu" id="prjMenu">
@@ -515,7 +539,6 @@
       <button id="btnImp" title="Загрузить пресеты из CSV">⤒ Импорт пресетов CSV</button>
       <button id="btnExp" title="Выгрузить пресеты в CSV">⤓ Экспорт пресетов CSV</button>
       <div class="sep"></div>
-      <button class="ver-btn" id="tcVer" type="button" title="Проверить обновления">Версия v<span id="tcVerNo"></span> · обновления</button>
       <button class="prj-reset" id="btnResetAll" type="button" title="Сбросить всю программу к начальному состоянию">⟲ Сброс всей программы</button>
     </div>
   </div>
@@ -576,7 +599,8 @@
 
 <section class="card tl">
   <div class="cap">Таймлайн<span class="spacer"></span><span id="tlRange"></span></div>
-  <div class="tl-track" id="tlTrack"></div>
+  <div class="tl-track" id="tlTrack" title="Колесо мыши — масштаб · Shift+колесо — сдвиг · двойной клик — весь таймлайн · флажки можно тащить (с Shift — по кадру)"></div>
+  <div class="tl-scroll" id="tlScroll" title="Ползунок: тащите, чтобы двигать видимый участок; клик — перейти в это место"><div class="tl-sc-cue-wrap" id="tlScCues"></div><i class="tl-sc-head" id="tlScHead"></i><div class="tl-thumb" id="tlThumb"></div></div>
 </section>
 
 <main class="work">
@@ -919,7 +943,7 @@
 
 <script>
 const APP_NAME = "Resolume_TC_Sync_PRO";
-const APP_VERSION = "5.0.0";
+const APP_VERSION = "5.0.1";
 const APP_REPO = "slavahoh1976-ops/tc-sync";
 // Настольная версия (Windows / Mac): оболочка даёт мост TC_NATIVE — OSC по UDP, ping, поиск Resolume, сохранение, обновление
 const NATIVE = !!window.TC_NATIVE;
@@ -2605,7 +2629,14 @@ function audioErrHint(e){
       : mac ? "macOS не дала доступ: Системные настройки → Защита и безопасность → Конфиденциальность → Микрофон → включите Resolume TC Sync PRO."
       : "Windows не дала доступ: Параметры → Конфиденциальность и защита → Микрофон → включите доступ для классических приложений.";
   if(n === "NotReadableError" || n === "AbortError")
-    return win ? "Windows не смогла запустить вход. Обычно: вход держит другая программа в монопольном режиме (LTC2OSC, Wire, DAW), его блокирует антивирус (Касперский и т. п.), или сбой драйвера. Проверьте тестовой программой TC Sync Audio Test."
+    return win ? "Windows не смогла запустить вход. Чаще всего его блокирует Касперский: у программы нет цифровой подписи, и он не даёт ей микрофон.\n\n" +
+                 "Как разрешить в Касперском:\n" +
+                 "1. Безопасность → Предотвращение вторжений → Настройки → Управление приложениями.\n" +
+                 "2. В поиске наберите «tc-sync».\n" +
+                 "3. Правой кнопкой по каждой записи Resolume TC Sync PRO → Ограничения → Доверенные.\n" +
+                 "4. Нажмите «▶ Слушать» ещё раз.\n" +
+                 "После обновления программы новую версию нужно отметить так же.\n\n" +
+                 "Если Касперского нет: вход может держать другая программа в монопольном режиме (LTC2OSC, Wire, DAW) или сбоит драйвер."
                : "Система не смогла запустить вход: он занят другой программой или сбой драйвера.";
   if(n === "NotFoundError" || n === "OverconstrainedError") return "Вход не найден: нажмите 🔄 и выберите вход заново.";
   if(n === "NotSupportedError") return "В этом окне звук недоступен (например, внутри Claude). Откройте программу для Windows / Mac или страницу в Chrome.";
@@ -2806,6 +2837,7 @@ const LOCK_IDS = ['btnAddTarget','btnTogTarget','btnDelTarget','btnAddCue','btnD
   'btnPickAddCue','btnSortTc','btnImp','btnOpen','btnScanResolume','selFps'];
 $('chkLock').addEventListener('change', e=>{
   const locked = e.target.checked;
+  document.body.classList.toggle('locked', locked);
   LOCK_IDS.forEach(id => { const el = $(id); if(el) el.disabled = locked; });
   updateHistoryButtons();
   syncFpsSeg();
@@ -3124,10 +3156,12 @@ async function askUpdate(){
 }
 async function checkUpdate(manual, startup){
   if(manual) toast("Проверяю обновления…");
-  try{ updInfo = await fetchUpd(); }catch(e){ if(manual) toast("Не удалось проверить обновления"); if(manual) log("Обновления: " + (e.message || e)); return; }
+  const vb = $('tcVer'); if(manual) vb.classList.add('busy');
+  try{ updInfo = await fetchUpd(); }catch(e){ vb.classList.remove('busy'); if(manual) toast("Не удалось проверить обновления"); if(manual) log("Обновления: " + (e.message || e)); return; }
+  vb.classList.remove('busy');
   verUi();
   if(!updInfo){ if(manual) toast("Установлена последняя версия — " + APP_VERSION); return; }
-  log("Доступна новая версия " + updInfo.ver + " — кнопка версии мигает.");
+  log("Доступна новая версия " + updInfo.ver + " — кнопка версии в шапке мигает.");
   let later = ""; try{ later = localStorage.getItem("tcsync.updLater") || ""; }catch(e){}
   if(manual || (startup && !updAsked && !showRunning() && later !== updInfo.ver + "|" + new Date().toDateString())){ updAsked = true; askUpdate(); }
 }
@@ -3135,14 +3169,14 @@ async function runUpdate(){
   const u = updInfo; if(!u || updBusy) return;
   if(!NATIVE || !u.name){ window.open(u.page, "_blank"); return; }
   updBusy = true;
-  const b = $('tcVer'); b.disabled = true;
+  const b = $('tcVer'); b.disabled = true; b.classList.add('busy');
   window.TC_NATIVE.onUpdateProgress(p => { $('tcVerNo').textContent = p >= 0 ? "скачиваю " + Math.round(p * 100) + "%" : "скачиваю…"; });
   try{
     const res = await window.TC_NATIVE.update({ url:u.url, name:u.name, sha256:u.sha256 });
     if(res === "mac-dmg") toast("Открыт DMG — перетащите программу в «Программы»");
-    else if(res === "mac-manual"){ updBusy = false; b.disabled = false; verUi(); toast("Новая версия открыта в Finder — перетащите её в «Программы» с заменой"); }
+    else if(res === "mac-manual"){ updBusy = false; b.disabled = false; b.classList.remove('busy'); verUi(); toast("Новая версия открыта в Finder — перетащите её в «Программы» с заменой"); }
     else toast("Устанавливаю, программа перезапустится…");
-  }catch(e){ updBusy = false; b.disabled = false; verUi(); log("Обновление не удалось: " + (e.message || e)); toast("Обновление не удалось"); }
+  }catch(e){ updBusy = false; b.disabled = false; b.classList.remove('busy'); verUi(); log("Обновление не удалось: " + (e.message || e)); toast("Обновление не удалось"); }
 }
 $('tcVer').addEventListener('click', ()=> updInfo ? askUpdate() : checkUpdate(true));
 
@@ -3279,7 +3313,7 @@ syncHdSrc();
 $('menuBtn').addEventListener('click', e => { e.stopPropagation(); $('prjMenu').classList.toggle('open'); });
 document.addEventListener('click', e => { if(!e.target.closest('.menu-wrap')) $('prjMenu').classList.remove('open'); });
 $('prjMenu').addEventListener('click', e => { if(e.target.closest('button')) setTimeout(() => $('prjMenu').classList.remove('open'), 0); });
-new MutationObserver(() => $('menuBtn').classList.toggle('has-upd', $('tcVer').classList.contains('has-upd'))).observe($('tcVer'), {attributes:true, attributeFilter:['class']});
+
 
 // --- серверы: счётчик и «таблетки» в строке статуса ---
 function renderChips(){
@@ -3327,26 +3361,172 @@ function tickTimeline(){
     pct = nf > prev ? Math.max(0, Math.min(1, (cur - prev) / (nf - prev))) : 0;
   }
   $('cdBar').style.width = (pct * 100).toFixed(1) + '%';
-  if(!list.length){ if(tlKey !== 'empty'){ tlTrack.innerHTML = '<div class="tl-empty">Нет пресетов по таймкоду</div>'; tlKey = 'empty'; $('tlRange').textContent = ''; } return; }
-  const fMin = Math.min(...list.map(x => x.f), cur), fMax = Math.max(...list.map(x => x.f), cur);
-  const pad = Math.max(tcBase() * 5, (fMax - fMin) * 0.04);
-  const a = Math.max(0, fMin - pad), z = fMax + pad, X = f => ((f - a) / (z - a) * 100).toFixed(3) + '%';
+  if(!list.length){ if(tlKey !== 'empty'){ tlTrack.innerHTML = '<div class="tl-empty">Нет пресетов по таймкоду</div>'; tlKey = 'empty'; $('tlRange').textContent = ''; tlView = null; $('tlScCues').innerHTML = ''; tlScKey = ''; $('tlThumb').style.cssText = 'left:0;width:100%'; $('tlScroll').classList.remove('zoom'); } return; }
+  // шкала: от пресетов; если время ушло за края — расширяется ступенями (10 с × 2ⁿ), а не каждый тик
+  const b = tcBase(), fMin = Math.min(...list.map(x => x.f)), fMax = Math.max(...list.map(x => x.f));
+  const pad = Math.max(b * 5, (fMax - fMin) * 0.04);
+  let a = Math.max(0, fMin - pad), z = fMax + pad;
+  const stepFor = span => { let st = b * 10; while(st < span * 0.25) st *= 2; return st; };
+  if(cur + pad > z){ const st = stepFor(cur - a); z = a + Math.ceil((cur + pad - a) / st) * st; }
+  if(cur - pad < a){ const st = stepFor(z - cur); a = Math.max(0, z - Math.ceil((z - (cur - pad)) / st) * st); }
+  if(tlDrag) return;   // пока тащим флажок — шкала замирает
+  const tlPrevCur = tlLastCur; tlLastCur = cur;
+  tlAutoA = a; tlAutoZ = z;
+  if(tlView){   // масштаб колесом: свой участок; во время шоу перелистывается за указателем
+    const span = tlView.z - tlView.a;
+    // перелистываем, только если указатель сам доехал до правого края изнутри участка
+    if(tlRunning() && cur > tlView.z && tlPrevCur >= tlView.a && tlPrevCur <= tlView.z){ tlView.a = Math.max(0, cur - span * 0.1); tlView.z = tlView.a + span; }
+    a = tlView.a; z = tlView.z;
+  }
+  tlA = a; tlZ = z;
+  const X = f => ((f - a) / (z - a) * 100).toFixed(3) + '%';
   const key = list.map(x => x.i + ':' + x.f + ':' + (x.f <= cur) + ':' + (x.c === state.nextCue) + ':' + selected.has(x.c)).join('|') + '|' + a + '|' + z;
   if(key !== tlKey){
     tlKey = key;
-    tlTrack.innerHTML = `<div class="tl-done" id="tlDone"></div><div class="tl-head" id="tlHead"></div><span class="tl-lab l">${framesToStr(a)}</span><span class="tl-lab r">${framesToStr(z)}</span>`;
+    const fmt = (z - a) < b * 60 ? (f => tcToStr(framesToTc(Math.round(f), b))) : framesToStr;   // крупно — с кадрами
+    tlTrack.innerHTML = `<div class="tl-done" id="tlDone"></div><div class="tl-head" id="tlHead"></div><span class="tl-lab l">${fmt(a)}</span><span class="tl-lab r">${fmt(z)}</span>`;
     list.forEach(x => {
       const m = document.createElement('div');
       m.className = 'tl-m' + (x.f <= cur ? ' past' : '') + (x.c === state.nextCue ? ' next' : '') + (selected.has(x.c) ? ' sel' : '');
       m.style.left = X(x.f);
-      m.title = `${x.c.tc} — ${x.c.name}`;
+      m.title = `${x.c.tc} — ${x.c.name}\nПеретащите, чтобы сдвинуть время (по секундам); с Shift — точно, по кадру`;
       m.innerHTML = `<span>${String(x.i + 1).padStart(2,'0')}</span>`;
-      m.addEventListener('click', () => selectSingle(x.c, !isLocked()));
+      m.addEventListener('pointerdown', e => tlStartDrag(e, x.c, m, x.i));
       tlTrack.appendChild(m);
     });
-    $('tlRange').textContent = `${framesToStr(a)} — ${framesToStr(z)}`;
+    $('tlRange').textContent = `${fmt(a)} — ${fmt(z)}` + (tlView ? `  ·  ×${((tlAutoZ - tlAutoA) / (z - a)).toFixed(1)} — двойной клик: весь` : '');
+    tlDrawHead(performance.now(), true);
   }
-  $('tlHead').style.left = X(cur); $('tlDone').style.width = X(cur);
+  tlScrollUi(list, cur);
+}
+// ползунок под таймлайном: весь диапазон, рамка — видимый участок, линии — пресеты и указатель
+function tlTotal(){ return [Math.min(tlAutoA, tlA), Math.max(tlAutoZ, tlZ)]; }
+let tlScKey = '';
+function tlScrollUi(list, cur){
+  const [T0, T1] = tlTotal(), span = (T1 - T0) || 1, P = f => ((f - T0) / span * 100).toFixed(3) + '%';
+  const sc = $('tlScroll'); sc.classList.toggle('zoom', !!tlView);
+  const th = $('tlThumb'); th.style.left = P(tlA); th.style.width = ((tlZ - tlA) / span * 100).toFixed(3) + '%';
+  const k = (list || []).map(x => x.f + (x.c === state.nextCue ? 'n' : '')).join(',') + '|' + T0 + '|' + T1;
+  if(k !== tlScKey){ tlScKey = k; $('tlScCues').innerHTML = (list || []).map(x => `<i class="${x.c === state.nextCue ? 'next' : ''}" style="left:${P(x.f)}"></i>`).join(''); }
+  $('tlScHead').style.left = P(Math.max(T0, Math.min(T1, cur)));
+}
+// плавный указатель: рисуется в каждом кадре экрана; между кадрами таймкода досчитывается по скорости
+let tlA = 0, tlZ = 1, tlAutoA = 0, tlAutoZ = 1, tlView = null, tlLastCur = 0;
+// колесо — масштаб вокруг курсора; Shift+колесо / горизонтальная прокрутка — сдвиг; двойной клик — весь таймлайн
+tlTrack.addEventListener('wheel', e => {
+  if(tlDrag || tlKey === 'empty') return;
+  e.preventDefault();
+  const r = tlTrack.getBoundingClientRect(), W = Math.max(1, r.width), b = tcBase();
+  let a = tlA, z = tlZ, span = z - a;
+  const autoSpan = tlAutoZ - tlAutoA;
+  const pan = e.shiftKey ? (e.deltaY || e.deltaX) : (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0);
+  if(pan){
+    if(!tlView) return;
+    a = Math.max(0, a + pan / W * span); z = a + span;
+  } else {
+    const fx = Math.max(0, Math.min(1, (e.clientX - r.left) / W)), fm = a + fx * span;
+    const ns = Math.max(b * 2, span * Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0018)));
+    if(ns >= autoSpan * 0.999){ tlView = null; tlKey = ''; tickTimeline(); return; }
+    a = Math.max(0, fm - fx * ns); z = a + ns;
+  }
+  tlView = { a, z }; tlKey = ''; tickTimeline();
+}, { passive:false });
+$('tlScroll').addEventListener('pointerdown', e => {
+  if(e.button !== 0 || tlKey === 'empty') return;
+  e.preventDefault();
+  const sc = $('tlScroll'), r = sc.getBoundingClientRect(), [T0, T1] = tlTotal(), fpp = (T1 - T0) / Math.max(1, r.width);
+  if(!tlView){   // общий вид: клик по ползунку — приблизить в 4 раза вокруг этого места
+    const fm = T0 + (e.clientX - r.left) * fpp, ns = Math.max(tcBase() * 2, (tlAutoZ - tlAutoA) / 4);
+    tlView = { a: Math.max(0, fm - ns / 2), z: Math.max(0, fm - ns / 2) + ns }; tlKey = ''; tickTimeline(); return;
+  }
+  let span = tlView.z - tlView.a;
+  if(!e.target.closest('.tl-thumb')){   // клик мимо рамки — перенести участок туда
+    const fm = T0 + (e.clientX - r.left) * fpp; tlView = { a: Math.max(0, fm - span / 2), z: Math.max(0, fm - span / 2) + span }; tlKey = ''; tickTimeline();
+  }
+  let last = e.clientX;
+  const move = ev => { const a = Math.max(0, Math.min(T1 - span, tlView.a + (ev.clientX - last) * fpp)); last = ev.clientX; tlView = { a, z: a + span }; tlKey = ''; tickTimeline(); };
+  const up = () => { sc.removeEventListener('pointermove', move); sc.removeEventListener('pointerup', up); sc.removeEventListener('pointercancel', up); try{ sc.releasePointerCapture(e.pointerId); }catch(err){} };
+  sc.setPointerCapture(e.pointerId); sc.addEventListener('pointermove', move); sc.addEventListener('pointerup', up); sc.addEventListener('pointercancel', up);
+});
+$('tlScroll').addEventListener('dblclick', () => { tlView = null; tlKey = ''; tickTimeline(); });
+tlTrack.addEventListener('dblclick', e => {
+  if(e.target.closest('.tl-m') || !tlView) return;
+  tlView = null; tlKey = ''; tickTimeline();
+});
+const tlSm = { f:null, t:0, disp:null };
+function tlRunning(){ return $('rbExt').checked ? !!state.extLive : !!state.intRunning; }
+function tlDrawHead(now, snap){
+  const head = document.getElementById('tlHead'), done = document.getElementById('tlDone');
+  if(!head || !done) return;
+  const b = tcBase(), cur = tcToFrames(state.activeTc, b);
+  if(cur !== tlSm.f){ tlSm.f = cur; tlSm.t = now; }
+  const rate = parseFloat($('selFps').value) || b;
+  const target = tlRunning() ? cur + Math.min(1, (now - tlSm.t) * rate / 1000) : cur;
+  if(snap || tlSm.disp === null || Math.abs(target - tlSm.disp) > b * 2) tlSm.disp = target;   // скачок/перемотка — сразу
+  else tlSm.disp += (target - tlSm.disp) * 0.35;
+  const raw = (tlSm.disp - tlA) / (tlZ - tlA || 1);
+  const W = tlTrack.clientWidth, k = Math.max(0, Math.min(1, raw));
+  const x = k * W;
+  head.style.opacity = raw < -0.001 || raw > 1.001 ? '0' : '1';
+  head.style.transform = `translate3d(${(x - 1).toFixed(2)}px,0,0)`;
+  done.style.transform = `scaleX(${k.toFixed(5)})`;
+}
+(function tlLoop(now){ tlDrawHead(now, false); requestAnimationFrame(tlLoop); })(performance.now());
+
+// перетаскивание флажков: обычный ход — по целым секундам, с Shift — точно (в 10 раз медленнее мыши, по кадру)
+let tlDrag = null;
+function tlStartDrag(e, c, m, idx){
+  if(e.button !== 0) return;
+  e.preventDefault();
+  const b = tcBase(), f0 = cueFrames(c);
+  const d = { c, m, idx, f0, raw:f0, f:f0, lastX:e.clientX, startX:e.clientX, moved:false, id:e.pointerId, num:String(idx + 1).padStart(2,'0') };
+  const fpp = () => (tlZ - tlA) / Math.max(1, tlTrack.clientWidth);   // кадров на пиксель
+  const show = fine => {
+    m.style.left = ((d.f - tlA) / (tlZ - tlA) * 100).toFixed(3) + '%';
+    m.classList.toggle('fine', fine);
+    m.querySelector('span').textContent = d.num + '  ' + tcToStr(framesToTc(d.f, b));
+  };
+  const finish = commit => {
+    m.removeEventListener('pointermove', move); m.removeEventListener('pointerup', up); m.removeEventListener('pointercancel', cancel);
+    document.removeEventListener('keydown', key, true);
+    try{ m.releasePointerCapture(d.id); }catch(err){}
+    m.classList.remove('drag', 'fine');
+    tlDrag = null; tlKey = '';
+    if(!d.moved){ selectSingle(c, !isLocked()); return; }
+    if(commit && d.f !== d.f0 && state.cues.includes(c)){
+      const was = c.tc;
+      pushHistory("перемещение «" + c.name + "» на таймлайне");
+      c.mode = "tc"; c.tc = tcToStr(framesToTc(d.f, b)); delete c.dt;
+      state.manualSkip.delete(c); state.errorCues.delete(c);
+      renderCues();
+      if(typeof editingCue !== 'undefined' && editingCue === c) $('mTc').value = c.tc;
+      log("Таймлайн: «" + c.name + "» " + was + " → " + c.tc);
+      try{ autosave(); }catch(err){}
+    }
+    tickTimeline();
+  };
+  const move = ev => {
+    const dx = ev.clientX - d.lastX; d.lastX = ev.clientX;
+    if(!d.moved){
+      if(Math.abs(ev.clientX - d.startX) < 4) return;
+      if(isLocked()){ return; }
+      d.moved = true; tlDrag = d; m.classList.add('drag');
+    }
+    const fine = ev.shiftKey;
+    d.raw += dx * fpp() * (fine ? 0.1 : 1);
+    d.raw = Math.max(Math.max(0, tlA), Math.min(tlZ, d.raw));
+    d.f = fine ? Math.round(d.raw) : Math.round(d.raw / b) * b;
+    show(fine);
+  };
+  const up = () => finish(true);
+  const cancel = () => finish(false);
+  const key = ev => {
+    if(ev.key === 'Escape' && d.moved){ ev.preventDefault(); ev.stopPropagation(); finish(false); }
+    else if(ev.key === 'Shift' && d.moved){ show(true); }
+  };
+  m.setPointerCapture(d.id);
+  m.addEventListener('pointermove', move); m.addEventListener('pointerup', up); m.addEventListener('pointercancel', cancel);
+  document.addEventListener('keydown', key, true);
 }
 // главный таймкод обновляется в тот же момент, что и LTC / внутренний (без отставания на кадр)
 new MutationObserver(tickMaster).observe($('extTcMain'), {childList:true, characterData:true, subtree:true});
