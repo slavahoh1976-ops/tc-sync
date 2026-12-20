@@ -919,7 +919,7 @@
 
 <script>
 const APP_NAME = "Resolume_TC_Sync_PRO";
-const APP_VERSION = "4.8.3";
+const APP_VERSION = "4.8.4";
 const APP_REPO = "slavahoh1976-ops/tc-sync";
 // Настольная версия (Windows / Mac): оболочка даёт мост TC_NATIVE — OSC по UDP, ping, поиск Resolume, сохранение, обновление
 const NATIVE = !!window.TC_NATIVE;
@@ -2476,6 +2476,57 @@ async function refreshAudioDevices(ask){
   try{ const ch = localStorage.getItem('tcsync.audioCh'); if(ch) $('selCh').value = ch; }catch(e){}
   return list.length;
 }
+// Общая обработка звука (и для Chromium, и для прямого входа Windows): канал → уровень → декодер LTC
+let mixBuf = new Float32Array(1024);
+function processAudio(L, R){
+  const ch = $('selCh').value;
+  let buf = L;
+  if(ch === "R") buf = R;
+  else if(ch === "MONO"){ if(mixBuf.length !== L.length) mixBuf = new Float32Array(L.length); for(let i = 0; i < L.length; i++) mixBuf[i] = (L[i] + R[i]) * 0.5; buf = mixBuf; }
+  let sum = 0; for(let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+  audio.level = Math.max(-60, Math.min(0, 10 * Math.log10(sum / buf.length + 1e-12)));
+  if(audio.dec) audio.dec.process(buf);
+}
+// Прямой вход Windows: PCM 16 бит из помощника waveIn
+async function startWaveIn(){
+  const label = ($('selDev').selectedOptions[0] || {}).textContent || "";
+  let dev = -1, name = "вход Windows по умолчанию";
+  try{
+    const r = await window.TC_NATIVE.waveInList();
+    const list = (r && r.devices) || [];
+    if(r && !r.ok && r.error) log("Прямой вход Windows: список — " + r.error);
+    const norm = t => String(t || "").toLowerCase().replace(/\s+/g, " ").trim();
+    const want = norm(label);
+    const m = $('selDev').value && list.find(d => d.name && (want.startsWith(norm(d.name)) || norm(d.name).startsWith(want.slice(0, 31))));
+    if(m){ dev = m.id; name = m.name; }
+    log("Прямой вход Windows: входов " + list.length + (list.length ? " (" + list.map(d => d.name).join(", ") + ")" : "") + ", беру «" + name + "».");
+  }catch(e){ log("Прямой вход Windows: список недоступен — " + (e.message || e)); }
+  const r = await window.TC_NATIVE.waveInStart(dev);
+  if(!r || !r.ok) throw Object.assign(new Error((r && r.error) || "прямой вход Windows не открылся"), {name: "WaveInError"});
+  audio.native = true;
+  audio.dec = new LtcDecoder(r.rate, onLtcFrame);
+  audio.frames = 0; audio.lastFrameAt = 0; audio.nativeRate = r.rate;
+  const chs = r.ch;
+  window.TC_NATIVE.onPcm(u8 => {
+    if(!audio.native) return;
+    const bytes = u8 instanceof Uint8Array ? u8 : new Uint8Array(u8);
+    const n = Math.floor(bytes.byteLength / 2 / chs);
+    if(!n) return;
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, n * chs * 2);
+    const L = new Float32Array(n), R = chs > 1 ? new Float32Array(n) : L;
+    for(let i = 0; i < n; i++){
+      L[i] = dv.getInt16(i * chs * 2, true) / 32768;
+      if(chs > 1) R[i] = dv.getInt16(i * chs * 2 + 2, true) / 32768;
+    }
+    processAudio(L, R);
+  });
+  window.TC_NATIVE.onWaveInEnd(info => {
+    if(!audio.native) return;
+    log("Прямой вход Windows остановился" + (info && info.error ? ": " + info.error : "") + ".");
+    if(state.audioRunning){ state.audioRunning = false; stopAudio(); setAudioBtn(false); toast("Звуковой вход остановился"); }
+  });
+  return name + " · " + r.rate + " Гц · " + (chs > 1 ? "стерео" : "моно") + " · напрямую через Windows";
+}
 function onLtcFrame(tc, info){
   state.extTc = tc;
   audio.lastFrameAt = performance.now();
@@ -2516,6 +2567,18 @@ async function startAudio(){
         log("Аудиовход: «" + (d.label || d.deviceId.slice(0, 8)) + "» не открылся — " + (lastErr && lastErr.name || ""));
       }
     }
+    // Chromium не открыл ни один вход — на Windows берём звук напрямую (waveIn), как обычные звуковые программы
+    if(!audio.stream && NATIVE && window.TC_NATIVE.waveInStart && /Win/i.test(navigator.platform)){
+      log("Chromium не открыл звуковой вход — пробую напрямую через Windows (waveIn)…");
+      try{
+        const info = await startWaveIn();
+        audio.sim = false; audio.denied = "";
+        try{ localStorage.setItem('tcsync.audioDev', $('selDev').value); }catch(e){}
+        log("Аудиовход: " + info + " · канал " + $('selCh').value);
+        toast("Звуковой вход открыт напрямую через Windows");
+        return true;
+      }catch(err){ lastErr = err; log("Прямой вход Windows не открылся: " + (err.message || err)); }
+    }
     if(!audio.stream) throw lastErr || new Error("вход не открылся");
     if(used !== tries[0][0]){
       log("Аудиовход открыт как «" + used + "».");
@@ -2529,16 +2592,10 @@ async function startAudio(){
     audio.node = audio.ctx.createScriptProcessor(1024, 2, 1);
     audio.dec = new LtcDecoder(audio.ctx.sampleRate, onLtcFrame);
     audio.frames = 0; audio.lastFrameAt = 0;
-    let mix = new Float32Array(1024);
     audio.node.onaudioprocess = e => {
-      const ib = e.inputBuffer, ch = $('selCh').value;
+      const ib = e.inputBuffer;
       const L = ib.getChannelData(0), R = ib.numberOfChannels > 1 ? ib.getChannelData(1) : L;
-      let buf = L;
-      if(ch === "R") buf = R;
-      else if(ch === "MONO"){ if(mix.length !== L.length) mix = new Float32Array(L.length); for(let i = 0; i < L.length; i++) mix[i] = (L[i] + R[i]) * 0.5; buf = mix; }
-      let sum = 0; for(let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
-      audio.level = Math.max(-60, Math.min(0, 10 * Math.log10(sum / buf.length + 1e-12)));
-      audio.dec.process(buf);
+      processAudio(L, R);
     };
     audio.src.connect(audio.node);
     const mute = audio.ctx.createGain(); mute.gain.value = 0;   // звук никуда не выводим
@@ -2546,7 +2603,7 @@ async function startAudio(){
     audio.sim = false; audio.denied = "";
     try{ localStorage.setItem('tcsync.audioDev', $('selDev').value); }catch(e){}
     const opt = $('selDev').selectedOptions[0];
-    log("Аудиовход: " + (opt ? opt.textContent : "по умолчанию") + " · " + audio.ctx.sampleRate + " Гц · канал " + $('selCh').value + (audioMode.mode === "compat" ? " · совместимый режим звука" : ""));
+    log("Аудиовход: " + (opt ? opt.textContent : "по умолчанию") + " · " + audio.ctx.sampleRate + " Гц · канал " + $('selCh').value);
     if($('selDev').options.length < 2) refreshAudioDevices(false);
     return true;
   }catch(e){
@@ -2556,22 +2613,10 @@ async function startAudio(){
     if(NATIVE){
       log("Аудиовход не открылся: " + why);
       const isMac = /Mac/i.test(navigator.platform);
-      const canSwitch = !isMac && window.TC_NATIVE.setAudioMode && audioMode.platform === "win32";
-      if(canSwitch && audioMode.mode !== "compat"){
-        log("Перезапускаю программу в совместимом режиме звука Windows (WaveIn) — после запуска прослушивание включится само.");
-        toast("Перезапуск в совместимом режиме звука…");
-        try{ autosave(); }catch(x){}
-        await window.TC_NATIVE.setAudioMode({mode:"compat", autoListen:true, device:$('selDev').value, relaunch:true});
-        return false;
-      }
       const tips = isMac
         ? "• Системные настройки → Защита и безопасность → Конфиденциальность → Микрофон: включите Resolume TC Sync PRO.\n• Проверьте, что выбран правильный вход и он не занят другой программой."
         : "• Закройте программы, которые могут держать этот вход: LTC2OSC, Resolume Wire, DAW (проверьте и значки у часов).\n• Панель управления → Звук → Запись → ваш вход → Свойства → Дополнительно: снимите галочки монопольного режима, формат 48000 Гц.\n• Параметры → Система → Звук → Громкость: у Resolume TC Sync PRO поставьте устройства «По умолчанию» или нажмите «Сбросить».\n• Параметры → Конфиденциальность и защита → Микрофон: доступ для классических приложений включён.\n• Выньте и снова вставьте USB-звуковую карту, нажмите 🔄 и выберите её в списке.";
-      const modeNote = canSwitch ? "\n\nПрограмма уже работает в совместимом режиме звука Windows — значит, вход занят или не отвечает сам драйвер." : "";
-      askModal({title:"Аудиовход не открылся", text: "Причина: " + why + modeNote + "\n\nЧто проверить:\n" + tips,
-        buttons: canSwitch ? [{label:"Вернуть обычный режим звука", value:"normal"}, {label:"Понятно", value:true, cls:"btn-accent", def:true}]
-                           : [{label:"Понятно", value:true, cls:"btn-accent", def:true}]})
-        .then(v => { if(v === "normal"){ try{ autosave(); }catch(x){} window.TC_NATIVE.setAudioMode({mode:"normal", relaunch:true}); } });
+      askModal({title:"Аудиовход не открылся", text: "Причина: " + why + "\n\nЧто проверить:\n" + tips, buttons:[{label:"Понятно", value:true, cls:"btn-accent", def:true}]});
       return false;
     }
     // браузер / окно Claude: без доступа к звуку вход не работает — говорим прямо, без подмены симуляцией
@@ -2588,6 +2633,7 @@ async function startAudio(){
   }
 }
 function stopAudio(){
+  if(audio.native){ audio.native = false; try{ window.TC_NATIVE.waveInStop(); }catch(e){} }
   try{ if(audio.node){ audio.node.onaudioprocess = null; audio.node.disconnect(); } }catch(e){}
   try{ if(audio.src) audio.src.disconnect(); }catch(e){}
   try{ if(audio.stream) audio.stream.getTracks().forEach(t => t.stop()); }catch(e){}
@@ -3314,19 +3360,7 @@ updateHistoryButtons();
 defaultDtState();
 if(restored) log("Восстановлен последний проект: пресетов " + state.cues.length + ", серверов " + state.targets.length + ".");
 verUi();
-let audioMode = {mode:"normal", platform:""};
-(async ()=>{
-  await refreshAudioDevices(false);
-  if(!NATIVE || !window.TC_NATIVE.audioMode) return;
-  try{ audioMode = await window.TC_NATIVE.audioMode() || audioMode; }catch(e){}
-  if(audioMode.mode === "compat") log("Звук Windows: совместимый режим (WaveIn).");
-  if(audioMode.autoListen){
-    await window.TC_NATIVE.setAudioMode({mode: audioMode.mode, autoListen:false});
-    if(audioMode.device && [...$('selDev').options].some(o => o.value === audioMode.device)) $('selDev').value = audioMode.device;
-    if(!$('rbExt').checked) $('rbExt').click();
-    setTimeout(()=>{ if(!state.audioRunning) $('btnAudio').click(); }, 400);
-  }
-})();
+refreshAudioDevices(false);
 if(navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', ()=> refreshAudioDevices(false));
 if(NATIVE){
   document.body.classList.add('native');

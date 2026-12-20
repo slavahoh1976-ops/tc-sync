@@ -189,6 +189,21 @@ function selftest(dir) {
         await wait(1500);
         rep.oscReceived = got;
         rep.updateKind = updateKind();
+        if (process.platform === "win32") {
+          rep.waveIn = await new Promise((res) => {
+            let out = "", err = ""; const p = runWaveIn(["-mode", "list"]);
+            p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (err += d));
+            p.on("error", (x) => res({ ok: false, error: String(x) }));
+            p.on("close", (code) => res({ ok: code === 0, code, list: out.trim().slice(0, 300), error: err.trim().slice(0, 300) }));
+          });
+          // запуск захвата: на машине сборки входов нет — ждём «ERR <код>» от waveInOpen (значит, код помощника работает)
+          rep.waveInCapture = await new Promise((res) => {
+            let err = "", got = 0; const p = runWaveIn(["-mode", "capture", "-dev", "-1"]);
+            const t = setTimeout(() => { try { p.kill(); } catch (x) {} res({ timeout: true, got, error: err.trim().slice(0, 300) }); }, 25000);
+            p.stdout.on("data", (d) => (got += d.length)); p.stderr.on("data", (d) => (err += d));
+            p.on("close", (code) => { clearTimeout(t); res({ code, got, error: err.trim().slice(0, 300) }); });
+          });
+        }
         const ltcOk = rep.ltc && rep.ltc["25"] && rep.ltc["25"].last === "01:02:04:07" && rep.ltc["30"] && rep.ltc["30"].last === "01:02:04:02";
         const oscOk = got.some((p) => p.addr === "/composition/columns/2/connect" && p.tags === ",i" && p.val === 1)
                    && got.some((p) => p.addr === "/composition/layers/1/video/opacity/values" && p.tags === ",f" && p.val === 0.5);
@@ -327,24 +342,138 @@ app.commandLine.appendSwitch("disable-renderer-backgrounding");
 // Windows: часть драйверов USB-звуковых карт не запускается в изолированном звуковом процессе Chromium
 // («NotReadableError: Could not start audio source»), хотя в обычных программах работает.
 // Звук со входа читаем без этой изоляции — так же, как настройка AudioSandboxEnabled=false в Chrome.
-// Режим звука запоминается в audio-mode.json: «normal» (WASAPI) или «compat» (WaveIn — старый совместимый способ Windows,
-// работает с картами, которые WASAPI не запускает). Программа сама переходит в «compat», если вход не открылся.
-const AUDIO_CFG_FILE = require("path").join(app.getPath("userData"), "audio-mode.json");
-let audioCfg = {};
-try { audioCfg = JSON.parse(require("fs").readFileSync(AUDIO_CFG_FILE, "utf8")) || {}; } catch (x) { audioCfg = {}; }
+// Совместимый режим (перезапуск с WaveIn в Chromium) больше не используется — сбрасываем, если остался от 4.8.3.
+try { require("fs").unlinkSync(require("path").join(app.getPath("userData"), "audio-mode.json")); } catch (x) { /* нет файла */ }
 if (process.platform === "win32") {
   app.commandLine.appendSwitch("disable-features", "AudioServiceSandbox,AudioServiceOutOfProcess");
-  if (audioCfg.mode === "compat") app.commandLine.appendSwitch("force-wave-audio");
 }
-ipcMain.handle("tc-audio-mode", () => ({ mode: audioCfg.mode === "compat" ? "compat" : "normal", autoListen: !!audioCfg.autoListen, device: audioCfg.device || "", platform: process.platform }));
-ipcMain.handle("tc-audio-mode-set", (e, o) => {
-  o = o || {};
-  const cfg = { mode: o.mode === "compat" ? "compat" : "normal", autoListen: !!o.autoListen, device: String(o.device || "") };
-  try { require("fs").mkdirSync(require("path").dirname(AUDIO_CFG_FILE), { recursive: true }); require("fs").writeFileSync(AUDIO_CFG_FILE, JSON.stringify(cfg)); } catch (x) { return false; }
-  audioCfg = cfg;
-  if (o.relaunch) { setTimeout(() => { app.relaunch(); app.exit(0); }, 300); }
-  return true;
-});
+
+// ---- ПРЯМОЙ ЗВУКОВОЙ ВХОД WINDOWS (waveIn, в обход Chromium) ----
+// Нужен, когда Chromium не может открыть вход («Could not start audio source»), а обычные программы — могут.
+// Маленький помощник на PowerShell + C# (всё встроено в Windows) читает вход и отдаёт PCM 16 бит в stdout.
+const WAVEIN_CS = String.raw`
+using System; using System.IO; using System.Text; using System.Threading; using System.Runtime.InteropServices;
+public static class TcWaveIn {
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+  public struct WAVEINCAPS { public ushort wMid; public ushort wPid; public uint vDriverVersion;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string szPname; public uint dwFormats; public ushort wChannels; public ushort wReserved1; }
+  [StructLayout(LayoutKind.Sequential)]
+  public struct WAVEFORMATEX { public ushort wFormatTag; public ushort nChannels; public uint nSamplesPerSec; public uint nAvgBytesPerSec; public ushort nBlockAlign; public ushort wBitsPerSample; public ushort cbSize; }
+  [StructLayout(LayoutKind.Sequential)]
+  public struct WAVEHDR { public IntPtr lpData; public uint dwBufferLength; public uint dwBytesRecorded; public IntPtr dwUser; public uint dwFlags; public uint dwLoops; public IntPtr lpNext; public IntPtr reserved; }
+  [DllImport("winmm.dll")] public static extern uint waveInGetNumDevs();
+  [DllImport("winmm.dll", CharSet = CharSet.Unicode, EntryPoint = "waveInGetDevCapsW")] public static extern uint waveInGetDevCaps(UIntPtr id, ref WAVEINCAPS caps, uint size);
+  [DllImport("winmm.dll")] public static extern uint waveInOpen(out IntPtr h, uint id, ref WAVEFORMATEX f, IntPtr cb, IntPtr inst, uint flags);
+  [DllImport("winmm.dll")] public static extern uint waveInPrepareHeader(IntPtr h, IntPtr hdr, uint size);
+  [DllImport("winmm.dll")] public static extern uint waveInUnprepareHeader(IntPtr h, IntPtr hdr, uint size);
+  [DllImport("winmm.dll")] public static extern uint waveInAddBuffer(IntPtr h, IntPtr hdr, uint size);
+  [DllImport("winmm.dll")] public static extern uint waveInStart(IntPtr h);
+  [DllImport("winmm.dll")] public static extern uint waveInReset(IntPtr h);
+  [DllImport("winmm.dll")] public static extern uint waveInClose(IntPtr h);
+  public static string List() {
+    uint n = waveInGetNumDevs(); StringBuilder sb = new StringBuilder();
+    for (uint i = 0; i < n; i++) {
+      WAVEINCAPS c = new WAVEINCAPS();
+      if (waveInGetDevCaps(new UIntPtr(i), ref c, (uint)Marshal.SizeOf(typeof(WAVEINCAPS))) == 0) sb.Append(i).Append('\t').Append(c.szPname).Append('\t').Append(c.wChannels).Append('\n');
+    }
+    return sb.ToString();
+  }
+  public static int Capture(int dev, int rate, int ch) {
+    WAVEFORMATEX f = new WAVEFORMATEX(); f.wFormatTag = 1; f.nChannels = (ushort)ch; f.nSamplesPerSec = (uint)rate;
+    f.wBitsPerSample = 16; f.nBlockAlign = (ushort)(ch * 2); f.nAvgBytesPerSec = (uint)(rate * ch * 2); f.cbSize = 0;
+    IntPtr h; uint id = dev < 0 ? 0xFFFFFFFF : (uint)dev;
+    uint r = waveInOpen(out h, id, ref f, IntPtr.Zero, IntPtr.Zero, 0);
+    if (r != 0) return (int)r;
+    Console.Error.WriteLine("OPEN " + rate + " " + ch); Console.Error.Flush();
+    int nb = 10, bytes = (rate / 50) * ch * 2, hs = Marshal.SizeOf(typeof(WAVEHDR));
+    int flagsOff = (int)Marshal.OffsetOf(typeof(WAVEHDR), "dwFlags"), recOff = (int)Marshal.OffsetOf(typeof(WAVEHDR), "dwBytesRecorded");
+    IntPtr[] hdr = new IntPtr[nb];
+    for (int i = 0; i < nb; i++) {
+      WAVEHDR w = new WAVEHDR(); w.lpData = Marshal.AllocHGlobal(bytes); w.dwBufferLength = (uint)bytes;
+      hdr[i] = Marshal.AllocHGlobal(hs); Marshal.StructureToPtr(w, hdr[i], false);
+      waveInPrepareHeader(h, hdr[i], (uint)hs); waveInAddBuffer(h, hdr[i], (uint)hs);
+    }
+    waveInStart(h);
+    Stream o = Console.OpenStandardOutput(); byte[] buf = new byte[bytes]; int k = 0;
+    try {
+      while (true) {
+        IntPtr p = hdr[k];
+        if ((Marshal.ReadInt32(p, flagsOff) & 1) == 0) { Thread.Sleep(2); continue; }
+        int got = Marshal.ReadInt32(p, recOff);
+        WAVEHDR w = (WAVEHDR)Marshal.PtrToStructure(p, typeof(WAVEHDR));
+        if (got > 0) { Marshal.Copy(w.lpData, buf, 0, got); o.Write(buf, 0, got); o.Flush(); }
+        waveInUnprepareHeader(h, p, (uint)hs);
+        w.dwFlags = 0; w.dwBytesRecorded = 0; Marshal.StructureToPtr(w, p, false);
+        waveInPrepareHeader(h, p, (uint)hs); waveInAddBuffer(h, p, (uint)hs);
+        k = (k + 1) % nb;
+      }
+    } catch (Exception) { }
+    waveInReset(h); waveInClose(h);
+    return 0;
+  }
+}`;
+const WAVEIN_PS = `param([string]$mode = "list", [int]$dev = -1)
+$ErrorActionPreference = "Stop"
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+Add-Type -TypeDefinition @'
+${WAVEIN_CS}
+'@
+if ($mode -eq "list") { [Console]::Out.Write([TcWaveIn]::List()); exit 0 }
+foreach ($fmt in @(@(48000,2), @(48000,1), @(44100,2), @(44100,1))) {
+  $r = [TcWaveIn]::Capture($dev, $fmt[0], $fmt[1])
+  if ($r -eq 0) { exit 0 }
+  [Console]::Error.WriteLine("ERR " + $r + " " + $fmt[0] + " " + $fmt[1])
+}
+exit 2
+`;
+let waveInProc = null;
+function waveInScript() {
+  const fs = require("fs"), os = require("os");
+  const f = path.join(os.tmpdir(), "tc-sync-wavein.ps1");
+  try { if (fs.readFileSync(f, "utf8") === WAVEIN_PS) return f; } catch (x) { /* нет файла */ }
+  fs.writeFileSync(f, "\ufeff" + WAVEIN_PS, "utf8");   // BOM: PowerShell 5 читает файл как UTF-8
+  return f;
+}
+function runWaveIn(args) {
+  const { spawn } = require("child_process");
+  return spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", waveInScript(), ...args], { windowsHide: true });
+}
+ipcMain.handle("tc-wavein-list", () => new Promise((res) => {
+  if (process.platform !== "win32") return res({ ok: false, error: "только Windows", devices: [] });
+  let out = "", err = "";
+  const p = runWaveIn(["-mode", "list"]);
+  p.stdout.on("data", (d) => (out += d.toString("utf8")));
+  p.stderr.on("data", (d) => (err += d.toString("utf8")));
+  p.on("error", (e) => res({ ok: false, error: String(e.message || e), devices: [] }));
+  p.on("close", (code) => {
+    const devices = out.split(/\r?\n/).filter(Boolean).map((l) => { const [id, name, ch] = l.split("\t"); return { id: +id, name: (name || "").trim(), ch: +ch || 0 }; });
+    res({ ok: code === 0, error: err.trim().slice(0, 600), devices });
+  });
+}));
+function stopWaveIn() { if (waveInProc) { try { waveInProc.kill(); } catch (x) { /* уже */ } waveInProc = null; } }
+ipcMain.handle("tc-wavein-stop", () => { stopWaveIn(); return true; });
+ipcMain.handle("tc-wavein-start", (e, dev) => new Promise((res) => {
+  if (process.platform !== "win32") return res({ ok: false, error: "только Windows" });
+  stopWaveIn();
+  const wc = e.sender, p = runWaveIn(["-mode", "capture", "-dev", String(dev | 0)]);
+  waveInProc = p;
+  let errText = "", opened = false;
+  const finish = (r) => { if (!opened) { opened = true; res(r); } };
+  const timer = setTimeout(() => finish({ ok: false, error: "нет ответа от звукового входа Windows (15 с)" + (errText ? ": " + errText : "") }), 15000);
+  p.stderr.on("data", (d) => {
+    const t = d.toString("utf8"); errText += t;
+    const m = t.match(/OPEN (\d+) (\d+)/);
+    if (m) { clearTimeout(timer); finish({ ok: true, rate: +m[1], ch: +m[2] }); }
+  });
+  p.stdout.on("data", (d) => { if (waveInProc === p && !wc.isDestroyed()) wc.send("tc-pcm", d); });
+  p.on("error", (er) => { clearTimeout(timer); finish({ ok: false, error: String(er.message || er) }); });
+  p.on("close", (code) => {
+    clearTimeout(timer);
+    finish({ ok: false, error: (errText.trim() || "помощник завершился, код " + code).slice(0, 600) });
+    if (waveInProc === p) { waveInProc = null; if (!wc.isDestroyed()) wc.send("tc-wavein-end", { code, error: errText.trim().slice(-300) }); }
+  });
+}));
+app.on("will-quit", stopWaveIn);
 
 app.whenReady().then(() => {
   if (!FIRST) return;
