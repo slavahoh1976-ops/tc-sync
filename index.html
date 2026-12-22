@@ -264,6 +264,11 @@
     border-radius:calc(3 * var(--k)); font:700 calc(16 * var(--k)) Consolas,monospace; color:var(--yellow);}
   .dt-preview::before{content:"БУДЕТ СРАБАТЫВАТЬ:"; font:700 calc(11.5 * var(--k)) "Segoe UI",Arial,sans-serif; letter-spacing:.06em; color:var(--dim);}
 
+  /* режим «Интервал» */
+  #ivTime{height:calc(46 * var(--k)); font-family:Consolas,monospace !important; font-weight:700; font-size:calc(28 * var(--k)) !important; text-align:center; color:var(--yellow); background:var(--well);}
+  #ivFields > * + *{margin-top:calc(8 * var(--k));}
+  .iv-align .mode-btn{height:calc(36 * var(--k)); font-size:calc(14.5 * var(--k));}
+  #ivPreview::before{content:"СЛЕДУЮЩИЙ РАЗ:";}
   .cmd-section{display:flex; flex-direction:column; gap:calc(6 * var(--k));}
   .cmd-head, .cmd-row{display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1.8fr) calc(66 * var(--k)) calc(36 * var(--k)) calc(36 * var(--k)) calc(36 * var(--k)); gap:calc(6 * var(--k)); align-items:center;}
   .cmd-head{padding:0 calc(6 * var(--k)); font-size:calc(11.5 * var(--k)); font-weight:700; color:var(--dim); text-transform:uppercase; letter-spacing:.06em;}
@@ -522,7 +527,7 @@
     <button id="uiEdit" type="button">✎ Редактор</button>
   </div>
   <div class="ctl-tg">
-    <label class="tg tg-auto" title="Пресеты срабатывают сами по таймкоду и времени"><input type="checkbox" id="chkAuto" checked><i></i>Auto</label>
+    <label class="tg tg-auto" title="Пресеты срабатывают сами по таймкоду, времени и интервалу"><input type="checkbox" id="chkAuto" checked><i></i>Auto</label>
     <label class="tg tg-dry" title="Ничего не отправлять — только запись в лог"><input type="checkbox" id="chkDry"><i></i>Dry Run</label>
     <label class="tg tg-lock" title="Запретить изменения (Ctrl+L)"><input type="checkbox" id="chkLock"><i></i>Lock</label>
   </div>
@@ -669,6 +674,7 @@
           <div class="segmented">
             <div class="mode-btn" id="modeTcBtn" data-mode="tc">⏱ Таймкод (TC)</div>
             <div class="mode-btn" id="modeDtBtn" data-mode="dt">📅 Дата и время ПК</div>
+            <div class="mode-btn" id="modeIvBtn" data-mode="iv" title="Срабатывает каждые N секунд / минут / часов">🔁 Интервал</div>
           </div>
         </div>
 
@@ -782,6 +788,18 @@
           <div class="dt-preview" id="dtPreview">17:00:00</div>
           <div class="osc-hint">Галочка — поле участвует в условии, без галочки — «любое» (**). Offset сервера применяется и здесь.</div>
         </div>
+      </div>
+
+      <div id="ivFields" style="display:none;">
+        <div class="field">
+          <label>Каждые (ЧЧ:ММ:СС)</label>
+          <input id="ivTime" placeholder="00:05:00" value="00:05:00">
+        </div>
+        <div class="segmented iv-align">
+          <div class="mode-btn" data-ivalign="clock" title="Ровно по часам компьютера: каждые 00:05:00 — в 10:00, 10:05, 10:10…">🕑 По времени ПК</div>
+          <div class="mode-btn active" data-ivalign="end" title="Через заданное время после предыдущего срабатывания. Первый раз — после включения Auto или правки пресета; GO начинает отсчёт заново">⏭ По окончанию</div>
+        </div>
+        <div class="dt-preview" id="ivPreview">—</div>
       </div>
 
 
@@ -944,7 +962,7 @@
 
 <script>
 const APP_NAME = "Resolume_TC_Sync_PRO";
-const APP_VERSION = "5.0.2";
+const APP_VERSION = "5.0.3";
 const APP_REPO = "slavahoh1976-ops/tc-sync";
 // Настольная версия (Windows / Mac): оболочка даёт мост TC_NATIVE — OSC по UDP, ping, поиск Resolume, сохранение, обновление
 const NATIVE = !!window.TC_NATIVE;
@@ -979,6 +997,10 @@ const state = {
   manualSkip: new WeakMap(),   // TC-пресет, запущенный GO заранее -> Set ПК, для которых пропустить авто-срабатывание
   manualDtSkip: new WeakMap(), // дата/время-пресет, запущенный GO заранее -> секунда, которую пропустить
   dtSeen: new WeakMap(),       // cue -> Map(ПК -> последняя проверенная секунда)
+  ivSeen: new WeakMap(),       // интервал-пресет -> Map(ПК -> номер последнего интервала)
+  ivSkip: new WeakMap(),       // интервал «по времени ПК», запущенный GO -> время раза, который пропустить
+  ivAnchor: new WeakMap(),     // интервал «по окончанию» -> от какого момента считать
+  ivAutoAt: Date.now(),        // когда включили Auto (первый отсчёт «по окончанию»)
   targets: [
     {name:"Local Resolume", ip:"127.0.0.1", port:7000, offset:0, enabled:true, ping:"—", sent:0},
     {name:"Stage PC 2", ip:"192.168.1.102", port:7000, offset:0, enabled:true, ping:"—", sent:0},
@@ -1008,6 +1030,7 @@ function resetRuntimeMarks(){
   state.manualSkip = new WeakMap();
   state.manualDtSkip = new WeakMap();
   state.dtSeen = new WeakMap();
+  state.ivSeen = new WeakMap(); state.ivSkip = new WeakMap();
 }
 
 /* ---------- Таймкод ----------
@@ -1038,8 +1061,36 @@ function parseTc(str, base){
   return [h,m,s,f];
 }
 function cueFrames(c){
+  if(c.mode === 'dt' || c.mode === 'iv') return null;
   try{ return tcToFrames(parseTc(c.tc, tcBase()), tcBase()); }catch(e){ return null; }
 }
+
+/* ---------- Режим «Интервал» ----------
+   c.iv = { sec: секунды, align: "clock" | "end" }
+   clock — ровно по часам ПК (от местной полуночи): каждые 00:05:00 → 10:00, 10:05, 10:10…
+   end   — «по окончанию»: через sec после предыдущего срабатывания (первый раз — после включения Auto
+           или правки пресета; GO начинает отсчёт заново) */
+const IV_CLOCK_ANCHOR = new Date(2000, 0, 1).getTime();
+function normalizeIv(v){
+  v = v || {};
+  let sec = Math.round(Number(v.sec));
+  if(!(sec > 0) && v.n) sec = Math.round(Number(v.n)) * ({ s:1, m:60, h:3600 }[v.unit] || 60);   // проекты из первой версии режима
+  return { sec: Math.max(1, Math.min(24 * 3600, sec > 0 ? sec : 300)), align: v.align === "clock" ? "clock" : "end" };   // по умолчанию — «по окончанию»
+}
+function secToHms(sec){ const p = v => String(v).padStart(2, '0'); return p(Math.floor(sec / 3600)) + ":" + p(Math.floor(sec % 3600 / 60)) + ":" + p(sec % 60); }
+function parseHms(str){   // «5:00» → 300, «1:30:00» → 5400; ошибка → null
+  const m = String(str || "").trim().match(/^(?:(\d{1,2}):)?(\d{1,2}):(\d{1,2})$/);
+  if(!m) return null;
+  const h = +(m[1] || 0), mm = +m[2], ss = +m[3];
+  if(mm > 59 || ss > 59 || h > 24) return null;
+  const sec = h * 3600 + mm * 60 + ss;
+  return sec >= 1 && sec <= 24 * 3600 ? sec : null;
+}
+function ivPeriod(iv){ return normalizeIv(iv).sec * 1000; }
+function ivToStr(iv){ iv = normalizeIv(iv); return "🔁 каждые " + secToHms(iv.sec) + (iv.align === "end" ? " · по окончанию" : ""); }
+function ivAnchor(c){ return normalizeIv(c.iv).align === "end" ? (state.ivAnchor.get(c) ?? state.ivAutoAt) : IV_CLOCK_ANCHOR; }
+// ближайший раз строго позже fromMs
+function ivNext(c, fromMs){ const P = ivPeriod(c.iv), A = ivAnchor(c); return A + (Math.floor((fromMs - A) / P) + 1) * P; }
 
 /* ---------- Дата и время ПК ---------- */
 const DOW_NAMES = ["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
@@ -1568,6 +1619,7 @@ function primarySelected(){
 }
 
 function sortKey(c){
+  if(c.mode === "iv"){ const t = ivNext(c, Date.now()); return [1, t === null ? Infinity : t]; }
   if(c.mode === "dt"){
     const nd = dtNextOccurrence(c.dt, new Date());
     return [1, nd ? nd.getTime() : Infinity];
@@ -1585,7 +1637,7 @@ function sortCues(){
 }
 
 function cueConditionLabel(c){
-  return c.mode === "dt" ? "📅 " + dtToStr(c.dt) : c.tc;
+  return c.mode === "dt" ? "📅 " + dtToStr(c.dt) : c.mode === "iv" ? ivToStr(c.iv) : c.tc;
 }
 function applyCueClasses(){
   [...cuesBody.children].forEach((tr, i)=>{
@@ -1724,9 +1776,14 @@ function findNextOccurrence(){
   const curFrame = tcToFrames(state.activeTc, base);
   let best = null;
   state.cues.forEach((c, i)=>{
-    if(nowMs - (state.justFired.get(c) || 0) < 1000) return;
+    if(c.mode !== "iv" && nowMs - (state.justFired.get(c) || 0) < 1000) return;   // интервал: следующий раз всегда впереди
     let deltaMs, targetDesc;
-    if(c.mode === "dt"){
+    if(c.mode === "iv"){
+      let t = ivNext(c, nowMs - 1);
+      if(t !== null && state.ivSkip.get(c) === t) t = ivNext(c, t);
+      deltaMs = Math.max(0, t - nowMs);
+      targetDesc = ivToStr(c.iv) + " → " + new Date(t).toLocaleTimeString("ru-RU");
+    } else if(c.mode === "dt"){
       let nd = dtNextOccurrence(c.dt, nowDate);
       const skip = state.manualDtSkip.get(c);
       if(nd && skip !== undefined && Math.floor(nd.getTime()/1000) === skip) nd = dtNextOccurrence(c.dt, nd);
@@ -1767,7 +1824,9 @@ function validateAll(silent=false){
     const num = `Пресет #${i+1}`;
     const err = m => { errors.push(m); hasErr = true; };
     if(!c.name || !c.name.trim()) err(`${num}: пустое название`);
-    if(c.mode === "dt"){
+    if(c.mode === "iv"){
+      /* интервал всегда корректен: 00:00:01 … 24:00:00 */
+    } else if(c.mode === "dt"){
       const key = JSON.stringify(normalizeDt(c.dt));
       if(dtIsEmpty(c.dt)) err(`${num}: пустая маска даты/времени (срабатывал бы каждую секунду)`);
       else if(!dtNextOccurrence(c.dt, now)) err(`${num}: условие «${dtToStr(c.dt)}» больше никогда не наступит`);
@@ -1849,8 +1908,9 @@ function openCueEditor(c){
   editorSubtitle.textContent = "— " + c.name;
   btnTestCue.style.display = "inline-block";
   $('mName').value = c.name;
-  setMode(c.mode === "dt" ? "dt" : "tc", false);
+  setMode(c.mode === "dt" || c.mode === "iv" ? c.mode : "tc", false);
   if(c.mode === "dt") fillDtFieldsFromMask(c.dt);
+  else if(c.mode === "iv") fillIvFields(c.iv);
   else $('mTc').value = c.tc;
   cmdList.innerHTML = "";
   parseMacroToCommands(c.address, c.value, c.target || "ALL").forEach(cmd => addCmdRow(cmd.target, cmd.addr, cmd.val));
@@ -1975,7 +2035,9 @@ function duplicateCue(c){
   if(!c) return;
   pushHistory("дублирование «" + c.name + "»");
   let copy;
-  if(c.mode === "dt"){
+  if(c.mode === "iv"){
+    copy = {mode:"iv", iv:normalizeIv(c.iv), name:c.name, target:c.target, address:c.address, value:c.value};
+  } else if(c.mode === "dt"){
     const dtCopy = normalizeDt(c.dt);
     if(dtCopy.second !== "*") dtCopy.second = String((parseInt(dtCopy.second,10) + 1) % 60).padStart(2,'0');
     else if(dtCopy.minute !== "*") dtCopy.minute = String((parseInt(dtCopy.minute,10) + 1) % 60).padStart(2,'0');
@@ -2243,12 +2305,52 @@ document.querySelectorAll('.dt-clear').forEach(btn=>{
 function setMode(mode, resetDt=true){
   $('modeTcBtn').classList.toggle('active', mode === "tc");
   $('modeDtBtn').classList.toggle('active', mode === "dt");
+  $('modeIvBtn').classList.toggle('active', mode === "iv");
   $('tcFields').style.display = mode === "tc" ? "flex" : "none";
   $('dtFields').style.display = mode === "dt" ? "block" : "none";
+  $('ivFields').style.display = mode === "iv" ? "block" : "none";
   if(mode === "dt" && resetDt) defaultDtState();
+  if(mode === "iv" && resetDt) fillIvFields({sec:300, align:"end"});
 }
+// --- поле режима «Интервал» ---
+function fillIvFields(v){
+  const iv = normalizeIv(v);
+  $('ivTime').value = secToHms(iv.sec); $('ivTime').classList.remove('bad');
+  document.querySelectorAll('[data-ivalign]').forEach(b => b.classList.toggle('active', b.dataset.ivalign === iv.align));
+  updateIvPreview();
+}
+function collectIvFromFields(){
+  const sec = parseHms($('ivTime').value);
+  $('ivTime').classList.toggle('bad', sec === null);
+  const ab = document.querySelector('[data-ivalign].active');
+  return sec === null ? null : { sec, align: ab ? ab.dataset.ivalign : "end" };
+}
+function updateIvPreview(){
+  const iv = collectIvFromFields(), el = $('ivPreview');
+  if(!iv){ el.textContent = "введите время ЧЧ:ММ:СС (от 00:00:01 до 24:00:00)"; el.classList.add('bad'); return; }
+  el.classList.remove('bad');
+  // поля совпадают с пресетом — его настоящий следующий раз; иначе после правки отсчёт пойдёт от этого момента
+  const same = editingCue && editingCue.mode === "iv" && JSON.stringify(normalizeIv(editingCue.iv)) === JSON.stringify(iv);
+  const fake = same ? editingCue : { iv };
+  if(!same && iv.align === "end") state.ivAnchor.set(fake, Date.now());
+  const now = Date.now(), t = ivNext(fake, now);
+  const sec = Math.max(0, Math.round((t - now) / 1000));
+  el.textContent = new Date(t).toLocaleTimeString("ru-RU") + "  (через " + secToHms(sec) + ")" + (!$('chkAuto').checked ? " · Auto выключен" : "");
+}
+$('ivTime').addEventListener('input', updateIvPreview);
+document.querySelectorAll('[data-ivalign]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-ivalign]').forEach(x => x.classList.toggle('active', x === b)); updateIvPreview();
+}));
+// включили Auto — интервалы «по окончанию» начинают отсчёт заново
+$('chkAuto').addEventListener('change', e => {
+  if(!e.target.checked) return;
+  state.ivAutoAt = Date.now(); state.ivAnchor = new WeakMap(); state.ivSeen = new WeakMap();
+});
+$('ivTime').addEventListener('blur', () => { if(editingCue && editingCue.mode === "iv" && $('ivTime').classList.contains('bad')) fillIvFields(editingCue.iv); });
+setInterval(() => { if($('ivFields').style.display === "block") updateIvPreview(); }, 1000);
 $('modeTcBtn').addEventListener('click', ()=> setMode("tc"));
 $('modeDtBtn').addEventListener('click', ()=>{ if(!$('modeDtBtn').classList.contains('active')) setMode("dt"); });
+$('modeIvBtn').addEventListener('click', ()=>{ if(!$('modeIvBtn').classList.contains('active')) setMode("iv"); });
 
 $('btnPickAddCue').addEventListener('click', ()=>{
   if(isLocked()){ lockedToast(); return; }
@@ -2313,9 +2415,12 @@ function applyCueEdit(){
   const c = editingCue;
   if(!c || !state.cues.includes(c) || isLocked()) return;
   const name = $('mName').value.trim() || "Cue";
-  const isDt = $('modeDtBtn').classList.contains('active');
-  let mode = c.mode === "dt" ? "dt" : "tc", tc = c.tc, dt = c.dt;
-  if(isDt){
+  const isDt = $('modeDtBtn').classList.contains('active'), isIv = $('modeIvBtn').classList.contains('active');
+  let mode = c.mode === "dt" || c.mode === "iv" ? c.mode : "tc", tc = c.tc, dt = c.dt, iv = c.iv;
+  if(isIv){
+    const v = collectIvFromFields();
+    if(v){ iv = v; mode = "iv"; }
+  } else if(isDt){
     const d = collectDtFromFields();
     $('dtPreview').classList.toggle('bad', dtIsEmpty(d));
     if(!dtIsEmpty(d)){ mode = "dt"; dt = d; }
@@ -2335,11 +2440,15 @@ function applyCueEdit(){
   const cmdsSame = !cmds.length || key(cmds) === key(parseMacroToCommands(c.address, c.value, c.target || "ALL"));
   const m = cmdsSame ? {address:c.address, value:c.value, target:c.target} : cmdsToMacro(cmds);
   const same = c.name === name && c.mode === mode && c.address === m.address && c.value === m.value && c.target === m.target &&
-               (mode === "tc" ? c.tc === tc : JSON.stringify(normalizeDt(c.dt)) === JSON.stringify(normalizeDt(dt)));
+               (mode === "tc" ? c.tc === tc : mode === "iv" ? JSON.stringify(normalizeIv(c.iv)) === JSON.stringify(iv) : JSON.stringify(normalizeDt(c.dt)) === JSON.stringify(normalizeDt(dt)));
   if(same) return;
   liveHistory(c, "редактирование «" + c.name + "»");
   c.name = name; c.target = m.target; c.address = m.address; c.value = m.value;
-  if(mode === "dt"){ c.mode = "dt"; c.dt = dt; delete c.tc; } else { c.mode = "tc"; c.tc = tc; delete c.dt; }
+  if(mode === "iv"){
+    const ivChanged = c.mode !== "iv" || JSON.stringify(normalizeIv(c.iv)) !== JSON.stringify(iv);
+    c.mode = "iv"; c.iv = iv; delete c.tc; delete c.dt;
+    if(ivChanged){ state.ivSeen.delete(c); state.ivSkip.delete(c); state.ivAnchor.set(c, Date.now()); }
+  } else if(mode === "dt"){ c.mode = "dt"; c.dt = dt; delete c.tc; delete c.iv; } else { c.mode = "tc"; c.tc = tc; delete c.dt; delete c.iv; }
   state.manualSkip.delete(c); state.manualDtSkip.delete(c); state.dtSeen.delete(c);
   state.errorCues.delete(c);
   renderCues();
@@ -2350,7 +2459,7 @@ function applyCueEdit(){
 editorCueBody.addEventListener('input', scheduleCueApply);
 editorCueBody.addEventListener('change', scheduleCueApply);
 editorCueBody.addEventListener('click', e => { if(e.target.closest('button, .mode-btn')) scheduleCueApply(); });
-$('mTc').addEventListener('blur', ()=>{ if(editingCue && $('mTc').classList.contains('bad') && editingCue.mode !== "dt"){ $('mTc').value = editingCue.tc; $('mTc').classList.remove('bad'); } });
+$('mTc').addEventListener('blur', ()=>{ if(editingCue && $('mTc').classList.contains('bad') && editingCue.mode === "tc"){ $('mTc').value = editingCue.tc; $('mTc').classList.remove('bad'); } });
 $('mName').addEventListener('blur', ()=>{ if(editingCue && !$('mName').value.trim()) $('mName').value = editingCue.name; });
 
 function applyTargetEdit(){
@@ -2389,6 +2498,7 @@ editorTargetBody.addEventListener('change', e => { if(!e.target.closest('#sPing,
 
 $('btnAddCue').addEventListener('click', ()=>{
   if(isLocked()){ lockedToast(); return; }
+  applyEditsNow();   // недописанная правка остаётся у прежнего пресета
   let tc = $('cTc').value.trim();
   try{ tc = tcToStr(parseTc(tc, tcBase())); }catch(e){ toast("Ошибка: " + e.message); return; }
   const name = $('cName').value.trim() || "Cue";
@@ -2401,7 +2511,7 @@ $('btnAddCue').addEventListener('click', ()=>{
   const c = {mode:"tc", tc, name, target, address, value};
   state.cues.push(c);
   renderCues();
-  selectSingle(c, false);
+  selectSingle(c, true);   // инспектор — на новый пресет (режим «Таймкод»)
   flashCues([c], 'drop-flash', 550);
   toast("Пресет добавлен");
   // следующий таймкод по умолчанию — +10 секунд
@@ -2442,7 +2552,10 @@ function fireCue(c, fromGo=false){
   if(!c) return;
   sendMacro(c.address, c.value, c.target, c.name, null, c);
   if(fromGo){
-    if(c.mode === "dt"){
+    if(c.mode === "iv"){
+      if(normalizeIv(c.iv).align === "end"){ state.ivAnchor.set(c, Date.now()); state.ivSeen.delete(c); }   // отсчёт заново от GO
+      else state.ivSkip.set(c, ivNext(c, Date.now() - 1));
+    } else if(c.mode === "dt"){
       const nd = dtNextOccurrence(c.dt, new Date());
       if(nd) state.manualDtSkip.set(c, Math.floor(nd.getTime()/1000));
     } else {
@@ -2829,7 +2942,7 @@ $('selFps').addEventListener('change', e=>{
   resetTcRuntime();
   renderCues();
   log("FPS изменён на " + state.fps + (state.fps === 29.97 ? " (таймкод 30 кадров, non-drop)" : ""));
-  const bad = state.cues.filter(c => c.mode !== "dt" && cueFrames(c) === null).length;
+  const bad = state.cues.filter(c => c.mode === "tc" && cueFrames(c) === null).length;
   if(bad){ validateAll(true); toast("⚠ Пресетов с неверным таймкодом для " + state.fps + " FPS: " + bad); }
 });
 $('rbExt').addEventListener('change', resetTcRuntime);
@@ -2881,7 +2994,7 @@ function updateDisplays(now, intTc, extTcArr, extLive, extHold){
       $('nextTargetTime').textContent = "Время пресета: " + best.targetDesc;
       const d = formatDelta(best.deltaMs), base = tcBase();
       const p = v => String(v).padStart(2,'0');
-      const ff = best.cue.mode === "dt" ? "00" : p(Math.max(0, Math.min(base-1, Math.floor(((best.deltaMs % 1000)/1000) * base))));
+      const ff = best.cue.mode !== "tc" ? "00" : p(Math.max(0, Math.min(base-1, Math.floor(((best.deltaMs % 1000)/1000) * base))));
       cdMain.textContent = d.days > 0 ? `-${d.days}д ${p(d.hh)}:${p(d.mm)}:${p(d.ss)}:${ff}` : `-${p(d.hh)}:${p(d.mm)}:${p(d.ss)}:${ff}`;
     }
     applyCueClasses();
@@ -2933,7 +3046,7 @@ function tick(){
       log("Скачок таймкода " + tcToStr(framesToTc(prev, base)) + " → " + tcToStr(activeTc) + ": пропущенные пресеты не запускаются");
     } else if(allowTcFire && cur > prev){
       state.cues.forEach(c=>{
-        if(c.mode === "dt") return;
+        if(c.mode !== "tc") return;
         const cf = cueFrames(c);
         if(cf === null) return;
         const skip = state.manualSkip.get(c);
@@ -2967,6 +3080,26 @@ function tick(){
         if(dtMatchesDate(c.dt, new Date(k * 1000))){ sendMacro(c.address, c.value, c.target, c.name, pc, c); break; }
       }
     });
+  });
+
+  // --- Пресеты «Интервал» (каждый ПК со своим offset; пропущенные разы не догоняются) ---
+  state.cues.forEach(c=>{
+    if(c.mode !== "iv") return;
+    const P = ivPeriod(c.iv), A = ivAnchor(c);
+    let seen = state.ivSeen.get(c);
+    if(!seen){ seen = new Map(); state.ivSeen.set(c, seen); }
+    const sk = state.ivSkip.get(c);
+    involvedPcs(c).forEach(pc=>{
+      const offMs = offsetOf(pc) / state.fps * 1000;
+      const k = Math.floor((nowMs - offMs - A) / P);
+      const last = seen.has(pc) ? seen.get(pc) : k;
+      seen.set(pc, k);
+      if(!autoFire || k <= last || k - last > 2) return;
+      const t = A + k * P;
+      if(sk === t) return;
+      sendMacro(c.address, c.value, c.target, c.name, pc, c);
+    });
+    if(sk !== undefined && nowMs - sk > 1500 + 500 * 1000 / state.fps) state.ivSkip.delete(c);   // пропуск от GO прошёл у всех ПК
   });
 
   return {now, intTc, extTcArr, extLive, extHold};
@@ -3024,6 +3157,7 @@ function normalizeTarget(t){
 }
 function normalizeCue(c){
   const base = { name:String(c.name ?? "Cue"), target:String(c.target || "ALL"), address:String(c.address ?? ""), value:String(c.value ?? "1") };
+  if(c.mode === "iv") return {mode:"iv", iv:normalizeIv(c.iv), ...base};
   return c.mode === "dt" ? {mode:"dt", dt:normalizeDt(c.dt), ...base} : {mode:"tc", tc:String(c.tc ?? "00:00:00:00"), ...base};
 }
 
@@ -3075,9 +3209,10 @@ function parseCsv(text){
   return rows.filter(r => r.some(v => v.trim() !== ""));
 }
 $('btnExp').addEventListener('click', ()=>{
-  const lines = ["mode,tc,dt,name,target,address,value"].concat(state.cues.map(c => [
-    c.mode === "dt" ? "dt" : "tc", c.mode === "dt" ? "" : c.tc, c.mode === "dt" ? dtToMaskStr(c.dt) : "",
-    c.name, c.target, c.address, c.value].map(csvEsc).join(",")));
+  const ivCsv = c => { const v = normalizeIv(c.iv); return secToHms(v.sec) + (v.align === "clock" ? " clock" : ""); };
+  const lines = ["mode,tc,dt,name,target,address,value,interval"].concat(state.cues.map(c => [
+    c.mode, c.mode === "tc" ? c.tc : "", c.mode === "dt" ? dtToMaskStr(c.dt) : "",
+    c.name, c.target, c.address, c.value, c.mode === "iv" ? ivCsv(c) : ""].map(csvEsc).join(",")));
   download(`${APP_FILE_BASE}.csv`, new Blob(["\uFEFF" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"}));
   log(`Экспортировано в CSV: ${APP_FILE_BASE}.csv (пресетов: ${state.cues.length})`);
 });
@@ -3098,7 +3233,12 @@ $('btnImp').addEventListener('click', ()=>{
           const base = { name: row.name || "CSV Cue", target: row.target || "ALL",
                          address: row.address || "/composition/columns/1/connect", value: row.value || "1" };
           try{
-            if((row.mode || "").toLowerCase() === "dt" || (!row.tc && !row.timecode && row.dt)){
+            if((row.mode || "").toLowerCase() === "iv" || (!row.tc && !row.timecode && !row.dt && row.interval)){
+              const [hms, how] = String(row.interval || "").trim().split(/\s+/);
+              const sec = parseHms(hms);
+              if(sec === null) throw new Error("непонятный интервал «" + (row.interval || "") + "» (нужно ЧЧ:ММ:СС, например 00:05:00 или 00:05:00 clock)");
+              imported.push({mode:"iv", iv:{ sec, align: /^clock$/i.test(how || "") ? "clock" : "end" }, ...base});
+            } else if((row.mode || "").toLowerCase() === "dt" || (!row.tc && !row.timecode && row.dt)){
               imported.push({mode:"dt", dt:dtFromMaskStr(row.dt), ...base});
             } else {
               const tc = row.tc || row.timecode || "";
@@ -3363,7 +3503,7 @@ function tickMaster(){
 // --- таймлайн и полоса прогресса до следующего пресета ---
 const tlTrack = $('tlTrack');
 let tlKey = "";
-function cueFrames(c){ try{ return c.mode === 'dt' ? null : tcToFrames(parseTc(c.tc, tcBase()), tcBase()); }catch(e){ return null; } }
+function cueFrames(c){ try{ return c.mode === 'dt' || c.mode === 'iv' ? null : tcToFrames(parseTc(c.tc, tcBase()), tcBase()); }catch(e){ return null; } }
 function framesToStr(f){ const b = tcBase(), p = n => String(n).padStart(2,'0'); const s = Math.floor(f / b); return `${p(Math.floor(s/3600))}:${p(Math.floor(s/60)%60)}:${p(s%60)}`; }
 function tickTimeline(){
   const cur = tcToFrames(state.activeTc, tcBase());
