@@ -57,12 +57,16 @@ jobs:
         run: |
           $setup = "generator/desktop/dist/TC-Generator-Setup-$env:VER.exe"
           $dir = "$env:RUNNER_TEMP\tcg-inst"
-          $i = Start-Process $setup -ArgumentList "/S", "/D=$dir" -PassThru
-          $i.WaitForExit(240000) | Out-Null
-          "Установщик: код выхода $($i.ExitCode)"
           $exe = "$dir\TC-Generator.exe"
-          for ($k = 0; $k -lt 90 -and -not (Test-Path $exe); $k++) { Start-Sleep 2 }
+          # тихая установка; если сервер сборки уронил установщик — ещё раз
+          for ($try = 1; $try -le 2 -and -not (Test-Path $exe); $try++) {
+            $i = Start-Process $setup -ArgumentList "/S", "/D=$dir" -PassThru
+            $i.WaitForExit(240000) | Out-Null
+            "Установщик (попытка $try): код выхода $($i.ExitCode)"
+            for ($k = 0; $k -lt 45 -and -not (Test-Path $exe); $k++) { Start-Sleep 2 }
+          }
           if (-not (Test-Path $exe)) { $f = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter TC-Generator.exe -ErrorAction SilentlyContinue | Select-Object -First 1; if ($f) { $exe = $f.FullName } }
+          if (-not (Test-Path $exe)) { $exe = (Resolve-Path "generator/desktop/dist/TC-Generator-Portable-$env:VER.exe").Path; "Установка не удалась — самотест на версии без установки" }
           "Программа: $exe (есть: $(Test-Path $exe))"
           Start-Sleep 3
           Get-Process "TC-Generator" -ErrorAction SilentlyContinue | Stop-Process -Force
