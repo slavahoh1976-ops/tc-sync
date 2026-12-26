@@ -397,7 +397,7 @@ class Gen{
 <script>
 {
 const $=i=>document.getElementById(i);
-const APP_VERSION = "1.0.5";
+const APP_VERSION = "1.0.6";
 const APP_REPO="slavahoh1976-ops/tc-sync",FILE_BASE="TC-Generator",TAG_PREFIX="gen-v";
 const NATIVE=!!window.TCG_NATIVE;
 const WK=`\nclass P extends AudioWorkletProcessor{constructor(){super();this.g=new Gen(sampleRate,(q,t)=>this.port.postMessage([q,t]));this.port.onmessage=e=>this.g.set(e.data)}process(i,o){const c=o[0];if(c&&c[0])this.g.render(c[0],c[1],c[0].length,currentTime);return true}}\nregisterProcessor('ltc-gen',P);`;
@@ -437,7 +437,7 @@ let userP=ls.get('vltc.presets')||[];
 let activeP=null;
 const S={play:false,af:0,at:0,sp:1,r:25,N:25,df:false,dp:0,lo:0,hi:0,end:'cont'};
 const L={on:false,amp:.125,ch:3,ub:[0,0,0,0,0,0,0,0],off:0,hold:false,ok:true};
-let ctx=null,node=null,genSet=null,fbQ=null,lastCt=-1,lastCtAt=0,appliedFps=null,startF=0,lastFrame=null,shownF=null,state='stop',todN=0;
+let ctx=null,node=null,genSet=null,fbQ=null,lastCt=-1,lastCtAt=0,appliedFps=null,startF=0,lastFrame=null,lastQ=null,shownF=null,state='stop',todN=0;
 const sent={ltc:0,mtc:0,an:0,osc:0};
 let midi=null,midiOut=null,ws=null,dl=null;
 const isLocal=location.protocol==='http:'&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
@@ -503,8 +503,8 @@ async function ensureAudio(){
   try{const url=URL.createObjectURL(new Blob([$('core').textContent,WK],{type:'application/javascript'}));
     await ctx.audioWorklet.addModule(url);
     node=new AudioWorkletNode(ctx,'ltc-gen',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});
-    node.port.onmessage=e=>onQ(e.data[0]);genSet=d=>node.port.postMessage(d);log('Звук: AudioWorklet, '+ctx.sampleRate+' Гц')}
-  catch(e){const g=new Gen(ctx.sampleRate,q=>onQ(q));node=ctx.createScriptProcessor(1024,1,2);
+    node.port.onmessage=e=>{if(useAudio)onQ(e.data[0])};genSet=d=>node.port.postMessage(d);log('Звук: AudioWorklet, '+ctx.sampleRate+' Гц')}
+  catch(e){const g=new Gen(ctx.sampleRate,q=>{if(useAudio)onQ(q)});node=ctx.createScriptProcessor(1024,1,2);
     node.onaudioprocess=ev=>{const o=ev.outputBuffer;g.render(o.getChannelData(0),o.getChannelData(1),o.length,ev.playbackTime)};
     genSet=d=>g.set(clone(d));log('Звук: резервный движок (ScriptProcessor), '+ctx.sampleRate+' Гц')}
   node.connect(ctx.destination);
@@ -514,13 +514,16 @@ async function ensureAudio(){
 }
 // resume() без устройства вывода может не завершиться никогда — ждём не больше 600 мс
 async function resumeSoft(){if(!ctx||ctx.state==='running')return;try{await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,600))])}catch(e){}}
-function setClock(a){if(a===useAudio)return;const p=tcPos(S,now()).p;useAudio=a;S.af=p;S.at=now();lastFrame=null;fbQ=null;push();
+function setClock(a){if(a===useAudio)return;const p=tcPos(S,now()).p;useAudio=a;S.af=p;S.at=now();lastFrame=null,lastQ=null;fbQ=null;push();
   log(a?'Часы: звуковая карта':'Часы: таймер компьютера — звук недоступен, LTC не выходит; MTC, Art-Net и OSC работают');
   $('dAudio').className='dot '+(a?'ok':'bad');$('tAudio').textContent=a?'Звук: '+(ctx.sampleRate/1000)+' кГц':'Звук: нет — часы ПК'}
 // сторож: пока звук идёт, такт даёт звуковая карта; если нет — таймер компьютера (каждые 4 мс)
+let aliveSince=0;
 setInterval(()=>{const pn=performance.now();let alive=false;
-  if(ctx){const ct=ctx.currentTime;if(ct!==lastCt){lastCt=ct;lastCtAt=pn}alive=ctx.state==='running'&&pn-lastCtAt<300}
-  if(alive!==useAudio&&(alive||ctx||S.play))setClock(alive);
+  if(ctx){const ct=ctx.currentTime;if(ct!==lastCt){lastCt=ct;lastCtAt=pn}alive=ctx.state==='running'&&pn-lastCtAt<500}
+  if(!alive)aliveSince=0;else if(!aliveSince)aliveSince=pn;
+  // на таймер — сразу, как звук замер на 0,5 с; обратно на звук — только после 2 с ровной работы
+  if(useAudio&&!alive)setClock(false);else if(!useAudio&&alive&&pn-aliveSince>(S.play?2000:0))setClock(true);
   if(useAudio||!S.play){fbQ=null;return}
   const r=tcPos(S,now());if(r.c)return;const q=Math.floor(r.p*4);
   if(fbQ===null){fbQ=q;onQ(q);return}
@@ -534,24 +537,26 @@ function setState(s){state=s;const el=$('sState');el.textContent={play:'ПУСК
   $('bPlay').classList.toggle('on',s==='play'||s==='tod');$('icPlay').innerHTML=(s==='play'||s==='tod')?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':'<path d="M7 4v16l13-8z"/>';$('tc').classList.toggle('play',s==='play'||s==='tod')}
 async function play(){
   try{await ensureAudio()}catch(e){log('Звук не запустился: '+(e.message||e))}
-  if(cfg.mode==='tod'){S.play=true;S.sp=1;S.af=todFrames();S.at=now();lastFrame=null;push();setState('tod');sendFull(Math.floor(S.af));return}
+  if(cfg.mode==='tod'){S.play=true;S.sp=1;S.af=todFrames();S.at=now();lastFrame=null,lastQ=null;push();setState('tod');sendFull(Math.floor(S.af));return}
   if(S.play)return;const t=now();
   if(S.end==='stop'&&((S.sp>0&&S.af>=S.hi)||(S.sp<0&&S.af<=S.lo)))S.af=startF;
-  S.at=t;S.play=true;lastFrame=null;push();setState('play');sendFull(Math.floor(S.af));
+  S.at=t;S.play=true;lastFrame=null,lastQ=null;push();setState('play');sendFull(Math.floor(S.af));
 }
 function pause(end){if(!S.play)return;S.af=Math.floor(curP());S.play=false;push();setState(end?'end':'pause');sendStill()}
 function stop(){S.play=false;S.af=cfg.mode==='tod'?Math.floor(curP()):startF;S.at=now();push();setState('stop');sendStill()}
 function toggle(){S.play?(cfg.mode==='tod'?stop():pause()):play()}
-function locate(f){if(cfg.mode==='tod')return;const day=tcDay(S);f=((Math.round(f)%day)+day)%day;S.af=f;S.at=now();lastFrame=null;push();if(!S.play){sendStill();if(state==='end')setState('pause')}else sendFull(f)}
+function locate(f){if(cfg.mode==='tod')return;const day=tcDay(S);f=((Math.round(f)%day)+day)%day;S.af=f;S.at=now();lastFrame=null,lastQ=null;push();if(!S.play){sendStill();if(state==='end')setState('pause')}else sendFull(f)}
 function nudge(d){locate(Math.floor(curP())+d)}
 
 /* ---------- MTC ---------- */
 function onQ(q){
-  if(!S.play)return;const R=RATES[cfg.fps];
+  if(!S.play)return;if(lastQ!==null&&(q-lastQ)*Math.sign(S.sp)<=0&&Math.abs(q-lastQ)<4*S.N)return;lastQ=q;const R=RATES[cfg.fps];
   if(R.t>=0&&cfg.mtc.on&&midiOut){const pc=((q%8)+8)%8,T=tcFromFrames((q-pc)/4+(cfg.mtc.off|0),S);
     const v=[T.f&15,T.f>>4,T.s&15,T.s>>4,T.m&15,T.m>>4,T.h&15,(T.h>>4)|(R.t<<1)][pc];
     try{midiOut.send([0xF1,(pc<<4)|v]);sent.mtc=performance.now()}catch(e){}}
-  const f=Math.floor(q/4);if(f!==lastFrame){lastFrame=f;netSend(f)}
+  const f=Math.floor(q/4);if(f===lastFrame)return;
+  if(lastFrame!==null&&(f-lastFrame)*Math.sign(S.sp)<0&&Math.abs(f-lastFrame)<S.N)return;   // запоздавший такт — старый кадр не шлём
+  lastFrame=f;netSend(f)
 }
 function sendFull(f){const R=RATES[cfg.fps];if(R.t<0||!cfg.mtc.on||!midiOut||!midi?.sysexEnabled)return;
   const T=tcFromFrames(f+(cfg.mtc.off|0),S);try{midiOut.send([0xF0,0x7F,0x7F,0x01,0x01,(R.t<<5)|T.h,T.m,T.s,T.f,0xF7]);sent.mtc=performance.now()}catch(e){}}
