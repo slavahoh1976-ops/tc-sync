@@ -109,7 +109,7 @@ main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;
   </section>
 
   <section class="pn" aria-labelledby="stT">
-    <h2 id="stT">Старт отсчёта <span class="r s dim">клик — старт и переход · S</span></h2>
+    <h2 id="stT">Старт отсчёта <span class="r s dim">клик — старт и переход · ▶ — старт и пуск</span></h2>
     <div class="stl" id="stList" tabindex="0" role="listbox" aria-label="Точки старта"></div>
     <form class="sta" id="stAddF"><input id="stNewTc" inputmode="numeric" placeholder="01:00:00:00" aria-label="Таймкод новой точки"><input id="stNewN" placeholder="Название (необязательно)" aria-label="Название новой точки"><button class="b">Добавить</button><button class="b" id="stCurAdd" type="button">+ текущий</button></form>
   </section>
@@ -302,13 +302,13 @@ kbd{font:12px "JetBrains Mono",monospace;border:1px solid var(--ln);border-radiu
 <style>
 .stl{overflow:auto;border:1px solid var(--ln);border-radius:10px;padding:6px;max-height:300px;background:var(--bg)}.stl:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
 .prl{max-height:440px}
-.str{display:grid;grid-template-columns:150px minmax(0,1fr) 40px;gap:8px;align-items:center;padding:6px 8px;border-radius:9px;cursor:pointer}
+.str{display:grid;grid-template-columns:150px minmax(0,1fr) 40px 40px;gap:8px;align-items:center;padding:6px 8px;border-radius:9px;cursor:pointer}
 .str:hover{background:var(--pn2)}.str.sel{outline:2px solid var(--ac);outline-offset:-2px}
 .str.on{background:var(--acs)}
 .str .tc{font:700 18px "JetBrains Mono",monospace;font-variant-numeric:tabular-nums}
 .str.on .tc{color:var(--ac)}
 .str input{height:38px}
-.str .x{padding:0;min-width:40px}
+.str .x,.str .go{padding:0;min-width:40px}.str .go{color:var(--run);font-size:15px}
 .pgh{font-size:13px;color:var(--dim);padding:10px 8px 4px}
 .prr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border-radius:9px;cursor:pointer}
 .prr:hover{background:var(--pn2)}.prr.sel{outline:2px solid var(--ac);outline-offset:-2px}.prr.on{background:var(--acs)}
@@ -318,7 +318,7 @@ kbd{font:12px "JetBrains Mono",monospace;border:1px solid var(--ln);border-radiu
 .prr input.nm{height:36px;font-size:15px}
 .sta{display:grid;grid-template-columns:150px minmax(0,1fr) auto auto;gap:8px;margin-top:10px}
 .sta input{font-family:"JetBrains Mono",monospace}.sta input+input{font-family:inherit}
-@media(max-width:520px){.str{grid-template-columns:120px minmax(0,1fr) 40px}.str .tc{font-size:15px}.sta{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}}
+@media(max-width:520px){.str{grid-template-columns:120px minmax(0,1fr) 40px 40px}.str .tc{font-size:15px}.sta{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}}
 </style>
 <div id="modal" role="dialog" aria-modal="true"><div class="box"><h3 id="mT"></h3><p id="mX"></p><div class="row" id="mB"></div></div></div>
 <textarea id="bridgeSrc" hidden>// tc-bridge.js — мост для «Генератора таймкода» (VIDEO LAND)
@@ -409,7 +409,7 @@ class Gen{
 <script>
 {
 const $=i=>document.getElementById(i);
-const APP_VERSION = "1.1.0";
+const APP_VERSION = "1.1.1";
 const APP_REPO="slavahoh1976-ops/tc-sync",FILE_BASE="TC-Generator",TAG_PREFIX="gen-v";
 const NATIVE=!!window.TCG_NATIVE;
 const WK=`\nclass P extends AudioWorkletProcessor{constructor(){super();this.g=new Gen(sampleRate,(q,t)=>this.port.postMessage([q,t]));this.port.onmessage=e=>this.g.set(e.data)}process(i,o){const c=o[0];if(c&&c[0])this.g.render(c[0],c[1],c[0].length,currentTime);return true}}\nregisterProcessor('ltc-gen',P);`;
@@ -665,13 +665,14 @@ let starts=(ls.get('vltc.starts')||START_DEF).map(x=>typeof x==='string'?{tc:x,n
 let stSel=0;
 const stSave=()=>{starts.sort((a,b)=>stKey(a.tc)<stKey(b.tc)?-1:1);ls.set('vltc.starts',starts)};
 function renderStarts(){const cur=stKey(cfg.start),tod=cfg.mode==='tod';const ae=document.activeElement,keep=ae&&ae.dataset&&ae.dataset.n;
-  $('stList').innerHTML=starts.length?starts.map((x,i)=>`<div class="str${stKey(x.tc)===cur?' on':''}${i===stSel?' sel':''}" role="option" aria-selected="${stKey(x.tc)===cur}" data-i="${i}"${tod?' style="opacity:.5"':''}><span class="tc">${esc(x.tc)}</span><input data-n="${i}" value="${esc(x.n||'')}" placeholder="Название" aria-label="Название точки ${esc(x.tc)}"><button class="b x" data-del="${i}" type="button" aria-label="Удалить ${esc(x.tc)}">×</button></div>`).join(''):'<p class="s dim" style="margin:10px">Список пуст — добавьте точку ниже</p>';
+  $('stList').innerHTML=starts.length?starts.map((x,i)=>`<div class="str${stKey(x.tc)===cur?' on':''}${i===stSel?' sel':''}" role="option" aria-selected="${stKey(x.tc)===cur}" data-i="${i}"${tod?' style="opacity:.5"':''}><span class="tc">${esc(x.tc)}</span><input data-n="${i}" value="${esc(x.n||'')}" placeholder="Название" aria-label="Название точки ${esc(x.tc)}"><button class="b go" data-stgo="${i}" type="button" title="Старт отсюда и пуск" aria-label="Пуск с ${esc(x.tc)}">▶</button><button class="b x" data-del="${i}" type="button" aria-label="Удалить ${esc(x.tc)}">×</button></div>`).join(''):'<p class="s dim" style="margin:10px">Список пуст — добавьте точку ниже</p>';
   if(keep!==undefined){const el=$('stList').querySelector(`[data-n="${keep}"]`);if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}}}
 function stPick(i){if(cfg.mode==='tod'){log('В режиме «Время суток» старт не задаётся');return}const x=starts[i];if(!x)return;const f=parseTC(x.tc);if(f===null){log('Таймкод '+x.tc+' не подходит для '+RATES[cfg.fps].lb+' fps');return}
   stSel=i;cfg.start=fr2tc(f);$('startTc').value=cfg.start;activeP=null;renderPresets();applyCfg();locate(startF);log('Старт отсчёта: '+cfg.start+(x.n?' — '+x.n:''))}
 function stAdd(tcStr,n){const f=parseTC(tcStr);if(f===null){log('Неверный таймкод: '+tcStr);return false}const tc=fr2tc(f).replace(';',':');
   const ex=starts.find(x=>stKey(x.tc)===tc);if(ex){if(n)ex.n=n}else starts.push({tc,n:n||''});stSave();stSel=starts.findIndex(x=>stKey(x.tc)===tc);renderStarts();return true}
-$('stList').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d){starts.splice(+d.dataset.del,1);stSave();stSel=Math.min(stSel,starts.length-1);renderStarts();return}
+$('stList').addEventListener('click',e=>{const g=e.target.closest('[data-stgo]');if(g){stPick(+g.dataset.stgo);if(cfg.mode!=='tod'&&stKey(cfg.start)===stKey(starts[+g.dataset.stgo]?.tc||''))play();return}
+  const d=e.target.closest('[data-del]');if(d){starts.splice(+d.dataset.del,1);stSave();stSel=Math.min(stSel,starts.length-1);renderStarts();return}
   if(e.target.closest('input'))return;const r=e.target.closest('.str');if(r)stPick(+r.dataset.i)});
 $('stList').addEventListener('input',e=>{const i=e.target.dataset.n;if(i!==undefined){starts[+i].n=e.target.value;ls.set('vltc.starts',starts)}});
 $('stAddF').onsubmit=e=>{e.preventDefault();if(stAdd($('stNewTc').value,$('stNewN').value.trim())){$('stNewTc').value='';$('stNewN').value=''}};
