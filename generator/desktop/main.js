@@ -132,7 +132,7 @@ function selftest(dir) {
         await wait(300);
         const an = got.filter((p) => p.artnet && p.op === 0x9700);
         const fr = an.map((p) => { const [hh, mm, ss, ff] = p.tc.split(":").map(Number); return ((hh * 60 + mm) * 60 + ss) * 25 + ff; });
-        rep.stream = { packets: an.length, first: an[0] && an[0].tc, last: an.length ? an[an.length - 1].tc : null, rising: fr.every((v, i) => !i || v >= fr[i - 1]) };
+        rep.stream = { note: "считаются пакеты до паузы и после неё — кадр не должен идти назад",packets: an.length, first: an[0] && an[0].tc, last: an.length ? an[an.length - 1].tc : null, rising: fr.every((v, i) => !i || v >= fr[i - 1]) };
         rep.streamOk = an.length >= 25 && rep.stream.rising && fr[fr.length - 1] > fr[0];
         rep.updateKind = updateKind();
         const L = rep.ltc || {};

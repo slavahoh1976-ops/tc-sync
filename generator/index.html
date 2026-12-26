@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0c0e12;--pn:#15181e;--pn2:#1c2027;--ln:#272c35;--ink:#e8ecf2;--dim:#8a94a6;--ac:#2f7cff;--acs:#14244a;--air:#ff3b3b;--tc:#f4f7fb}
+:root{color-scheme:dark;--bg:#0c0e12;--pn:#15181e;--pn2:#1c2027;--ln:#272c35;--ink:#e8ecf2;--dim:#8a94a6;--ac:#2f7cff;--acs:#14244a;--air:#ff3b3b;--run:#22c55e;--tc:#f4f7fb}
 
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -58,10 +58,10 @@ main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;
 .hero{padding:22px 22px 18px;container-type:inline-size}
 .tcw{display:flex;align-items:baseline;justify-content:center;gap:10px;flex-wrap:wrap}
 #tc{font:700 clamp(34px,13.6cqw,150px)/1 "JetBrains Mono",monospace;font-variant-numeric:tabular-nums;color:var(--tc);letter-spacing:-.02em;text-align:center;transition:color .1s}
-#tc.play{color:var(--air)}
+#tc.play{color:var(--run)}
 .st{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
 .tag{font-size:13px;font-weight:600;padding:4px 10px;border-radius:6px;background:var(--pn2);border:1px solid var(--ln)}
-.tag.air{background:var(--air);border-color:var(--air);color:#fff}
+.tag.air{background:var(--run);border-color:var(--run);color:#04220f}
 .tag.ac{background:var(--acs);border-color:var(--ac)}
 .prog{height:10px;border-radius:5px;background:var(--pn2);border:1px solid var(--ln);margin:16px 0 6px;cursor:pointer;position:relative;overflow:hidden}
 .prog i{position:absolute;inset:0 auto 0 0;background:var(--ac);width:0}
@@ -71,7 +71,7 @@ main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;
 .tb{width:64px;height:56px;border-radius:10px;border:1px solid var(--ln);background:var(--pn2);cursor:pointer;display:grid;place-items:center}
 .tb svg{width:24px;height:24px;fill:currentColor}
 .tb:hover{border-color:var(--ac)}.tb.on{background:var(--ac);border-color:var(--ac);color:#fff}
-.tb.rec.on{background:var(--air);border-color:var(--air)}
+.tb.rec.on{background:var(--run);border-color:var(--run);color:#04220f}
 .jog{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 .jog .b{min-width:56px;padding:0 10px}
 .loc{display:flex;gap:8px;max-width:420px;margin:14px auto 0}
@@ -302,7 +302,7 @@ kbd{font:12px "JetBrains Mono",monospace;border:1px solid var(--ln);border-radiu
 .prr:hover{background:var(--pn2)}.prr.sel{outline:2px solid var(--ac);outline-offset:-2px}.prr.on{background:var(--acs)}
 .prr .nm{font-weight:600;font-size:15px}.prr.on .nm{color:var(--ac)}
 .prr .sm{font-size:13px;color:var(--dim)}
-.prr .ac{display:flex;gap:6px}.prr .ac .go{min-width:40px;padding:0;color:var(--air);font-size:15px}.prr .ac .b{min-height:36px;padding:0 10px;font-size:13px}
+.prr .ac{display:flex;gap:6px}.prr .ac .go{min-width:40px;padding:0;color:var(--run);font-size:15px}.prr .ac .b{min-height:36px;padding:0 10px;font-size:13px}
 .prr input.nm{height:36px;font-size:15px}
 .sta{display:grid;grid-template-columns:150px minmax(0,1fr) auto auto;gap:8px;margin-top:10px}
 .sta input{font-family:"JetBrains Mono",monospace}.sta input+input{font-family:inherit}
@@ -397,7 +397,7 @@ class Gen{
 <script>
 {
 const $=i=>document.getElementById(i);
-const APP_VERSION = "1.0.6";
+const APP_VERSION = "1.0.7";
 const APP_REPO="slavahoh1976-ops/tc-sync",FILE_BASE="TC-Generator",TAG_PREFIX="gen-v";
 const NATIVE=!!window.TCG_NATIVE;
 const WK=`\nclass P extends AudioWorkletProcessor{constructor(){super();this.g=new Gen(sampleRate,(q,t)=>this.port.postMessage([q,t]));this.port.onmessage=e=>this.g.set(e.data)}process(i,o){const c=o[0];if(c&&c[0])this.g.render(c[0],c[1],c[0].length,currentTime);return true}}\nregisterProcessor('ltc-gen',P);`;
@@ -509,6 +509,7 @@ async function ensureAudio(){
     genSet=d=>g.set(clone(d));log('Звук: резервный движок (ScriptProcessor), '+ctx.sampleRate+' Гц')}
   node.connect(ctx.destination);
   await resumeSoft();
+  if(ctx.state==='running')setClock(true);
   push();
   if(ctx.setSinkId){listDevices();applySink()}else $('devW').hidden=true;
 }
@@ -518,12 +519,12 @@ function setClock(a){if(a===useAudio)return;const p=tcPos(S,now()).p;useAudio=a;
   log(a?'Часы: звуковая карта':'Часы: таймер компьютера — звук недоступен, LTC не выходит; MTC, Art-Net и OSC работают');
   $('dAudio').className='dot '+(a?'ok':'bad');$('tAudio').textContent=a?'Звук: '+(ctx.sampleRate/1000)+' кГц':'Звук: нет — часы ПК'}
 // сторож: пока звук идёт, такт даёт звуковая карта; если нет — таймер компьютера (каждые 4 мс)
-let aliveSince=0;
+let aliveSince=0,audioFails=0;
 setInterval(()=>{const pn=performance.now();let alive=false;
   if(ctx){const ct=ctx.currentTime;if(ct!==lastCt){lastCt=ct;lastCtAt=pn}alive=ctx.state==='running'&&pn-lastCtAt<500}
   if(!alive)aliveSince=0;else if(!aliveSince)aliveSince=pn;
   // на таймер — сразу, как звук замер на 0,5 с; обратно на звук — только после 2 с ровной работы
-  if(useAudio&&!alive)setClock(false);else if(!useAudio&&alive&&pn-aliveSince>(S.play?2000:0))setClock(true);
+  if(useAudio&&!alive){audioFails++;setClock(false)}else if(!useAudio&&alive&&pn-aliveSince>(audioFails&&S.play?2000:0))setClock(true);
   if(useAudio||!S.play){fbQ=null;return}
   const r=tcPos(S,now());if(r.c)return;const q=Math.floor(r.p*4);
   if(fbQ===null){fbQ=q;onQ(q);return}
@@ -542,7 +543,7 @@ async function play(){
   if(S.end==='stop'&&((S.sp>0&&S.af>=S.hi)||(S.sp<0&&S.af<=S.lo)))S.af=startF;
   S.at=t;S.play=true;lastFrame=null,lastQ=null;push();setState('play');sendFull(Math.floor(S.af));
 }
-function pause(end){if(!S.play)return;S.af=Math.floor(curP());S.play=false;push();setState(end?'end':'pause');sendStill()}
+function pause(end){if(!S.play)return;{const p=Math.floor(curP()),d=Math.sign(S.sp);S.af=(lastFrame!==null&&(lastFrame-p)*d>0&&Math.abs(lastFrame-p)<S.N)?lastFrame:p}S.play=false;push();setState(end?'end':'pause');sendStill()}
 function stop(){S.play=false;S.af=cfg.mode==='tod'?Math.floor(curP()):startF;S.at=now();push();setState('stop');sendStill()}
 function toggle(){S.play?(cfg.mode==='tod'?stop():pause()):play()}
 function locate(f){if(cfg.mode==='tod')return;const day=tcDay(S);f=((Math.round(f)%day)+day)%day;S.af=f;S.at=now();lastFrame=null,lastQ=null;push();if(!S.play){sendStill();if(state==='end')setState('pause')}else sendFull(f)}
