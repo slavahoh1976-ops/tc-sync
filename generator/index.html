@@ -203,6 +203,7 @@ label.f>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .warn{font-size:13px;color:var(--air);margin-top:8px}
 .out.off .ob{opacity:.55}
 .scan{margin-bottom:12px}
+.ipr{display:flex;gap:6px}.ipr input{flex:1}.ipr .b{padding:0 12px;color:var(--ac)}
 #scList{display:grid;gap:6px;margin-top:8px}
 .scr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--ln);border-radius:9px;background:var(--bg)}
 .scr b{font-size:15px}.scr .s{color:var(--dim);font-family:"JetBrains Mono",monospace}
@@ -242,7 +243,7 @@ label.f>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     <div class="out" id="oAn">
       <div class="oh"><span class="sw"><input type="checkbox" id="anOn" aria-label="Art-Net включён"><i></i></span><b>Art-Net</b><span class="s" id="anN">ArtTimeCode, UDP</span><span class="lamp" id="lAn"></span></div>
       <div class="ob grid3">
-        <label class="f" style="grid-column:span 2"><span>IP — несколько через запятую</span><input id="anIp" class="mono" placeholder="2.255.255.255, 192.168.1.20"></label>
+        <label class="f" style="grid-column:span 2"><span>IP — несколько через запятую</span><span class="ipr"><input id="anIp" class="mono" placeholder="2.255.255.255, 192.168.1.20"><button class="b scq" type="button" title="Найти устройства в сети">Найти</button></span></label>
         <label class="f"><span>Порт по умолч.</span><input id="anPort" type="number"></label>
         <label class="f"><span>Сдвиг, кадры</span><input id="anOff" type="number" step="1"></label>
         <label class="f" style="grid-column:span 2"><span>Добавить адрес</span><select id="anQuick"><option value="">—</option><option>2.255.255.255</option><option>10.255.255.255</option><option>192.168.1.255</option><option>255.255.255.255</option><option>127.0.0.1</option></select></label>
@@ -252,7 +253,7 @@ label.f>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     <div class="out" id="oOsc">
       <div class="oh"><span class="sw"><input type="checkbox" id="oscOn" aria-label="OSC включён"><i></i></span><b>OSC</b><span class="s" id="oscN">UDP, любые частоты</span><span class="lamp" id="lOsc"></span></div>
       <div class="ob grid3">
-        <label class="f" style="grid-column:span 2"><span>IP — несколько через запятую</span><input id="oscIp" class="mono" placeholder="127.0.0.1, 192.168.1.30:7000"></label>
+        <label class="f" style="grid-column:span 2"><span>IP — несколько через запятую</span><span class="ipr"><input id="oscIp" class="mono" placeholder="127.0.0.1, 192.168.1.30:7000"><button class="b scq" type="button" title="Найти устройства в сети">Найти</button></span></label>
         <label class="f"><span>Порт по умолч.</span><input id="oscPort" type="number"></label>
         <label class="f" style="grid-column:span 2"><span>Адрес</span><input id="oscAddr" class="mono"></label>
         <label class="f"><span>Сдвиг, кадры</span><input id="oscOff" type="number" step="1"></label>
@@ -409,7 +410,7 @@ class Gen{
 <script>
 {
 const $=i=>document.getElementById(i);
-const APP_VERSION = "1.1.2";
+const APP_VERSION = "1.1.3";
 const APP_REPO="slavahoh1976-ops/tc-sync",FILE_BASE="TC-Generator",TAG_PREFIX="gen-v";
 const NATIVE=!!window.TCG_NATIVE;
 const WK=`\nclass P extends AudioWorkletProcessor{constructor(){super();this.g=new Gen(sampleRate,(q,t)=>this.port.postMessage([q,t]));this.port.onmessage=e=>this.g.set(e.data)}process(i,o){const c=o[0];if(c&&c[0])this.g.render(c[0],c[1],c[0].length,currentTime);return true}}\nregisterProcessor('ltc-gen',P);`;
@@ -770,6 +771,7 @@ function renderScan(){const has=(k,ip,p)=>targets(cfg[k].ip,k==='an'?(+cfg.an.po
 $('scList').addEventListener('click',e=>{const a=e.target.closest('[data-sa]'),o=e.target.closest('[data-so]');
   if(a){const x=scFound[+a.dataset.sa];addTarget('an',x.ip,6454);renderScan()}
   if(o){const x=scFound[+o.dataset.so];addTarget('osc',x.ip,x.kind==='resolume'?7000:0);renderScan()}});
+document.querySelectorAll('.scq').forEach(b=>b.onclick=e=>{e.preventDefault();$('scGo').scrollIntoView({block:'start',behavior:'smooth'});$('scGo').click()});
 $('scGo').onclick=async()=>{const N=window.TCG_NATIVE;
   if(!N||!N.scan){$('scMsg').textContent=N?'Нужна новая версия программы — нажмите кнопку версии в шапке':'Поиск работает в программе для Windows и Mac';return}
   const b=$('scGo');b.disabled=true;b.textContent='Ищу…';$('scMsg').textContent='Опрашиваю сеть — пара секунд';
