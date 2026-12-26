@@ -75,6 +75,14 @@ main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;
 .jog{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 .jog .b{min-width:56px;padding:0 10px}
 .loc{display:flex;gap:8px;max-width:420px;margin:14px auto 0}
+.sp{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;margin-top:16px}
+.sp .lb{font-size:13px;color:var(--dim);margin-right:4px}
+.sp .spc{display:inline-flex;align-items:center}
+.sp .chip{font-family:"JetBrains Mono",monospace;font-size:14px;min-height:38px}
+.sp .spc .chip.x{border-radius:18px 0 0 18px}
+.sp .spx{min-height:38px;width:30px;border:1px solid var(--ln);border-left:0;border-radius:0 18px 18px 0;background:var(--pn2);cursor:pointer;color:var(--dim);font-size:16px}
+.sp .spx:hover{color:var(--air)}
+.sp button:disabled{opacity:.4;cursor:default}
 .loc input{text-align:center;font-family:"JetBrains Mono",monospace}
 </style>
 <main>
@@ -101,6 +109,7 @@ main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;
       <button class="b" data-j="-1800">−1 мин</button><button class="b" data-j="-250">−10 с</button><button class="b" data-j="-25">−1 с</button><button class="b" data-j="-1">−1 к</button>
       <button class="b" data-j="1">+1 к</button><button class="b" data-j="25">+1 с</button><button class="b" data-j="250">+10 с</button><button class="b" data-j="1800">+1 мин</button>
     </div>
+    <div class="sp" id="startPre" aria-label="Старт отсчёта"></div>
     <form class="loc" id="locF"><input id="locIn" inputmode="numeric" placeholder="Перейти: 01:00:00:00" aria-label="Перейти на таймкод"><button class="b">Перейти</button></form>
   </section>
 
@@ -366,7 +375,7 @@ class Gen{
 <script>
 {
 const $=i=>document.getElementById(i);
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "1.0.1";
 const APP_REPO="slavahoh1976-ops/tc-sync",FILE_BASE="TC-Generator",TAG_PREFIX="gen-v";
 const NATIVE=!!window.TCG_NATIVE;
 const WK=`\nclass P extends AudioWorkletProcessor{constructor(){super();this.g=new Gen(sampleRate,(q,t)=>this.port.postMessage([q,t]));this.port.onmessage=e=>this.g.set(e.data)}process(i,o){const c=o[0];if(c&&c[0])this.g.render(c[0],c[1],c[0].length,currentTime);return true}}\nregisterProcessor('ltc-gen',P);`;
@@ -441,7 +450,7 @@ function applyCfg(){
   if(cfg.mode==='tod'){S.end='cont';S.sp=1}else S.sp=cfg.dir*cfg.speed;
   const ok=R.t>=0;
   L.on=!!cfg.ltc.on;L.amp=10**(cfg.ltc.db/20);L.ch=+cfg.ltc.ch;L.ub=parseUB(cfg.ltc.ub);L.off=cfg.ltc.off|0;L.hold=!!+cfg.ltc.hold;L.ok=ok;
-  push();uiState();save();shownF=null;
+  push();uiState();save();shownF=null;renderStarts();
 }
 function uiState(){
   const R=RATES[cfg.fps],ok=R.t>=0;
@@ -585,6 +594,20 @@ function addCue(){cfg.cues.push({n:'Метка '+(cfg.cues.length+1),tc:fr2tc(Ma
 $('cueAdd').onclick=addCue;
 $('cueStart').onclick=()=>{cfg.start=fr2tc(Math.floor(curP()));$('startTc').value=cfg.start;applyCfg()};
 $('cueEnd').onclick=()=>{cfg.end=fr2tc(Math.floor(curP()));$('endTc').value=cfg.end;applyCfg()};
+
+/* ---------- пресеты старта отсчёта (на главном экране) ---------- */
+const START_DEF=['00:00:00:00','01:00:00:00','10:00:00:00'];
+let starts=(ls.get('vltc.starts')||START_DEF.slice()).filter(s=>typeof s==='string');
+const stKey=s=>String(s).replace(';',':');
+function renderStarts(){const cur=stKey(cfg.start),tod=cfg.mode==='tod';
+  $('startPre').innerHTML='<span class="lb">Старт отсчёта</span>'+starts.map((s,i)=>{const own=!START_DEF.includes(s);
+    return`<span class="spc"><button class="chip${own?' x':''}${stKey(s)===cur?' on':''}" data-st="${i}"${tod?' disabled':''}>${esc(s)}</button>${own?`<button class="spx" data-sx="${i}" aria-label="Убрать ${esc(s)}"${tod?' disabled':''}>×</button>`:''}</span>`}).join('')+
+    `<button class="chip u" data-sadd="1" title="Добавить текущий таймкод как точку старта"${tod?' disabled':''}>+ текущий</button>`}
+$('startPre').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+  if(b.dataset.st!==undefined){const f=parseTC(starts[+b.dataset.st]);if(f===null){log('Таймкод '+starts[+b.dataset.st]+' не подходит для '+RATES[cfg.fps].lb+' fps');return}
+    cfg.start=fr2tc(f);$('startTc').value=cfg.start;activeP=null;renderPresets();applyCfg();locate(startF);log('Старт отсчёта: '+cfg.start)}
+  else if(b.dataset.sx!==undefined){starts.splice(+b.dataset.sx,1);ls.set('vltc.starts',starts);renderStarts()}
+  else if(b.dataset.sadd){const s=fr2tc(Math.floor(curP())).replace(';',':');if(!starts.some(x=>stKey(x)===s)){starts.push(s);starts.sort();ls.set('vltc.starts',starts)}renderStarts()}});
 
 /* ---------- привязка полей ---------- */
 $('fps').innerHTML=Object.entries(RATES).map(([k,r])=>`<option value="${k}">${r.lb} fps${r.t<0?' — только OSC':''}</option>`).join('');
