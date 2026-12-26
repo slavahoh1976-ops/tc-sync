@@ -146,7 +146,10 @@ jobs:
           mkdir -p out stage
           cp -R "$APP" stage/
           ln -s /Applications stage/Applications
-          hdiutil create -volname "Генератор таймкода" -srcfolder stage -fs HFS+ -format UDZO -ov "out/TC-Generator-Mac-$VER.dmg"
+          pkill -f "TC Generator.app" 2>/dev/null || true; sleep 2
+          # hdiutil на серверах GitHub иногда отвечает «Resource busy» — повторяем
+          for i in 1 2 3 4 5; do hdiutil create -volname "Генератор таймкода" -srcfolder stage -fs HFS+ -format UDZO -ov "out/TC-Generator-Mac-$VER.dmg" && break; echo "hdiutil: попытка $i не удалась, ждём"; sleep 8; done
+          [ -f "out/TC-Generator-Mac-$VER.dmg" ] || { echo "DMG не создан"; exit 1; }
           ditto -c -k --sequesterRsrc --keepParent "$APP" "out/TC-Generator-Mac-$VER.zip"
           [ -f selftest-mac.json ] && cp selftest-mac.json out/
           ls -la out
