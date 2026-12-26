@@ -356,7 +356,7 @@ function framesFromTC(T,S){
   return n
 }
 function tcPos(S,t){
-  if(!S.play)return{p:S.af,c:false};
+  if(!S.play||t<S.at)return{p:S.af,c:false};   /* до момента пуска — стоим на месте: звуковой блок, начатый раньше нажатия, не даёт кадр «−1» */
   let p=S.af+(t-S.at)*S.r*S.sp,c=false;
   if(S.end!=='cont'&&S.hi>S.lo){
     if(S.end==='loop'){const L=S.hi-S.lo;if((S.sp>0&&p>=S.hi)||(S.sp<0&&p<S.lo))p=S.lo+(((p-S.lo)%L)+L)%L}
@@ -397,7 +397,7 @@ class Gen{
 <script>
 {
 const $=i=>document.getElementById(i);
-const APP_VERSION = "1.0.8";
+const APP_VERSION = "1.0.9";
 const APP_REPO="slavahoh1976-ops/tc-sync",FILE_BASE="TC-Generator",TAG_PREFIX="gen-v";
 const NATIVE=!!window.TCG_NATIVE;
 const WK=`\nclass P extends AudioWorkletProcessor{constructor(){super();this.g=new Gen(sampleRate,(q,t)=>this.port.postMessage([q,t]));this.port.onmessage=e=>this.g.set(e.data)}process(i,o){const c=o[0];if(c&&c[0])this.g.render(c[0],c[1],c[0].length,currentTime);return true}}\nregisterProcessor('ltc-gen',P);`;
