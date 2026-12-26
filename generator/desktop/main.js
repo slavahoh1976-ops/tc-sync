@@ -125,14 +125,22 @@ function selftest(dir) {
         rep.ltc = await js("tcgSelfTestLtc()");
         rep.netSentInPage = await js(`tcgSelfTestNet(${port})`);
         await wait(1500);
-        rep.received = got;
+        rep.received = got.slice();
+        // сценарий «Медиасервер»: пресет Art-Net, пуск, поток кадров на 127.0.0.1
+        got.length = 0;
+        rep.run = await js(`tcgSelfTestRun(${port})`);
+        await wait(300);
+        const an = got.filter((p) => p.artnet && p.op === 0x9700);
+        const fr = an.map((p) => { const [hh, mm, ss, ff] = p.tc.split(":").map(Number); return ((hh * 60 + mm) * 60 + ss) * 25 + ff; });
+        rep.stream = { packets: an.length, first: an[0] && an[0].tc, last: an.length ? an[an.length - 1].tc : null, rising: fr.every((v, i) => !i || v >= fr[i - 1]) };
+        rep.streamOk = an.length >= 25 && rep.stream.rising && fr[fr.length - 1] > fr[0];
         rep.updateKind = updateKind();
         const L = rep.ltc || {};
         rep.ltcOk = ["24", "25", "30"].every((k) => L[k] && L[k].first === "01:02:03:05" && L[k].count > 40) && L["29.97df"] && L["29.97df"].first === "01:02:03;05";
-        rep.artnetOk = got.some((p) => p.artnet && p.op === 0x9700 && p.tc === "1:2:3:4" && p.type === 1);
-        rep.oscOk = got.some((p) => p.osc === "/timecode" && p.str.includes("01:02:03:04"));
+        rep.artnetOk = rep.received.some((p) => p.artnet && p.op === 0x9700 && p.tc === "1:2:3:4" && p.type === 1);
+        rep.oscOk = rep.received.some((p) => p.osc === "/timecode" && p.str.includes("01:02:03:04"));
         rep.styleOk = !/rgba\(0, 0, 0, 0\)|transparent/.test(String(rep.background));   // цвета должны работать и в старом Electron (Mojave)
-        rep.ok = rep.native === true && rep.ltcOk && rep.artnetOk && rep.oscOk && rep.styleOk;
+        rep.ok = rep.native === true && rep.ltcOk && rep.artnetOk && rep.oscOk && rep.styleOk && rep.streamOk;
       } catch (e) { rep.error = String(e && e.stack || e); }
       try { rx.close(); } catch (x) { /* закрыт */ }
       done();

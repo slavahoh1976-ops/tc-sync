@@ -166,7 +166,7 @@ label.f>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 <div class="col">
   <section class="pn">
-    <h2>Пресеты <span class="r s dim">клик — применить · P</span></h2>
+    <h2>Пресеты <span class="r s dim">клик — применить · ▶ — применить и пуск</span></h2>
     <div class="stl prl" id="prList" tabindex="0" role="listbox" aria-label="Пресеты"></div>
     <form class="sta" id="prAddF" style="grid-template-columns:minmax(0,1fr) auto"><input id="pName" placeholder="Название — сохранить текущие настройки" aria-label="Название пресета" style="font-family:inherit"><button class="b">Сохранить</button></form>
     <div class="row"><button class="b" id="pExp" type="button">Экспорт</button><label class="b" style="display:inline-flex;align-items:center">Импорт…<input type="file" id="pImp" accept=".json,application/json" hidden></label></div>
@@ -302,7 +302,7 @@ kbd{font:12px "JetBrains Mono",monospace;border:1px solid var(--ln);border-radiu
 .prr:hover{background:var(--pn2)}.prr.sel{outline:2px solid var(--ac);outline-offset:-2px}.prr.on{background:var(--acs)}
 .prr .nm{font-weight:600;font-size:15px}.prr.on .nm{color:var(--ac)}
 .prr .sm{font-size:13px;color:var(--dim)}
-.prr .ac{display:flex;gap:6px}.prr .ac .b{min-height:36px;padding:0 10px;font-size:13px}
+.prr .ac{display:flex;gap:6px}.prr .ac .go{min-width:40px;padding:0;color:var(--air);font-size:15px}.prr .ac .b{min-height:36px;padding:0 10px;font-size:13px}
 .prr input.nm{height:36px;font-size:15px}
 .sta{display:grid;grid-template-columns:150px minmax(0,1fr) auto auto;gap:8px;margin-top:10px}
 .sta input{font-family:"JetBrains Mono",monospace}.sta input+input{font-family:inherit}
@@ -397,7 +397,7 @@ class Gen{
 <script>
 {
 const $=i=>document.getElementById(i);
-const APP_VERSION = "1.0.4";
+const APP_VERSION = "1.0.5";
 const APP_REPO="slavahoh1976-ops/tc-sync",FILE_BASE="TC-Generator",TAG_PREFIX="gen-v";
 const NATIVE=!!window.TCG_NATIVE;
 const WK=`\nclass P extends AudioWorkletProcessor{constructor(){super();this.g=new Gen(sampleRate,(q,t)=>this.port.postMessage([q,t]));this.port.onmessage=e=>this.g.set(e.data)}process(i,o){const c=o[0];if(c&&c[0])this.g.render(c[0],c[1],c[0].length,currentTime);return true}}\nregisterProcessor('ltc-gen',P);`;
@@ -411,6 +411,7 @@ const DEF={fps:'25',mode:'free',start:'00:00:00:00',end:'',endMode:'stop',dir:1,
 const OFF={ltc:{on:false},mtc:{on:false},an:{on:false},osc:{on:false}};
 const P=(n,c)=>({n,b:1,cfg:c});
 const BUILTIN=[
+ P('Медиасервер VIDEO LAND · Art-Net 25',{fps:'25',mode:'free',start:'00:00:00:00',end:'',dir:1,speed:1,keep:true,ltc:{on:false},mtc:{on:false},an:{on:true,ip:'127.0.0.1',port:6454,off:0},osc:{on:false}}),
  P('Resolume · LTC 25',{fps:'25',mode:'free',start:'00:00:00:00',end:'',ltc:{on:true,db:-18},mtc:{on:false},an:{on:false},osc:{on:false}}),
  P('grandMA · Art-Net 25',{fps:'25',mode:'free',start:'00:00:00:00',end:'',keep:true,ltc:{on:false},mtc:{on:false},an:{on:true,ip:'2.255.255.255',port:6454},osc:{on:false}}),
  P('DAW / Ableton · MTC 25',{fps:'25',mode:'free',start:'00:00:00:00',end:'',ltc:{on:false},mtc:{on:true},an:{on:false},osc:{on:false}}),
@@ -436,7 +437,7 @@ let userP=ls.get('vltc.presets')||[];
 let activeP=null;
 const S={play:false,af:0,at:0,sp:1,r:25,N:25,df:false,dp:0,lo:0,hi:0,end:'cont'};
 const L={on:false,amp:.125,ch:3,ub:[0,0,0,0,0,0,0,0],off:0,hold:false,ok:true};
-let ctx=null,node=null,genSet=null,appliedFps=null,startF=0,lastFrame=null,shownF=null,state='stop',todN=0;
+let ctx=null,node=null,genSet=null,fbQ=null,lastCt=-1,lastCtAt=0,appliedFps=null,startF=0,lastFrame=null,shownF=null,state='stop',todN=0;
 const sent={ltc:0,mtc:0,an:0,osc:0};
 let midi=null,midiOut=null,ws=null,dl=null;
 const isLocal=location.protocol==='http:'&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
@@ -455,7 +456,8 @@ function parseTC(str){
   return framesFromTC({h,m,s,f},S)
 }
 function setRate(R){S.r=R.r;S.N=R.N;S.df=!!R.df;S.dp=R.df?R.N/15:0}
-const now=()=>ctx?ctx.currentTime:performance.now()/1000;
+let useAudio=false;
+const now=()=>useAudio?ctx.currentTime:performance.now()/1000;
 const curP=()=>tcPos(S,now()).p;
 function push(){if(genSet)genSet({S:{...S},L:{...L,ub:[...L.ub]}})}
 function todFrames(){const d=new Date();return(d.getHours()*3600+d.getMinutes()*60+d.getSeconds()+d.getMilliseconds()/1000+(+cfg.todOff||0)*3600)*S.r}
@@ -496,9 +498,8 @@ function uiState(){
 
 /* ---------- звук ---------- */
 async function ensureAudio(){
-  if(ctx){if(ctx.state!=='running')try{await ctx.resume()}catch(e){}return}
-  const p=curP();
-  try{ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'})}catch(e){log('Web Audio недоступен');return}
+  if(ctx){await resumeSoft();return}
+  try{ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'})}catch(e){ctx=null;log('Web Audio недоступен — таймкод идёт от часов компьютера, LTC не выходит');$('dAudio').className='dot bad';$('tAudio').textContent='Звук: нет — часы ПК';return}
   try{const url=URL.createObjectURL(new Blob([$('core').textContent,WK],{type:'application/javascript'}));
     await ctx.audioWorklet.addModule(url);
     node=new AudioWorkletNode(ctx,'ltc-gen',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});
@@ -507,11 +508,23 @@ async function ensureAudio(){
     node.onaudioprocess=ev=>{const o=ev.outputBuffer;g.render(o.getChannelData(0),o.getChannelData(1),o.length,ev.playbackTime)};
     genSet=d=>g.set(clone(d));log('Звук: резервный движок (ScriptProcessor), '+ctx.sampleRate+' Гц')}
   node.connect(ctx.destination);
-  try{await ctx.resume()}catch(e){}
-  S.af=p;S.at=ctx.currentTime;push();
-  $('dAudio').className='dot ok';$('tAudio').textContent='Звук: '+(ctx.sampleRate/1000)+' кГц';
+  await resumeSoft();
+  push();
   if(ctx.setSinkId){listDevices();applySink()}else $('devW').hidden=true;
 }
+// resume() без устройства вывода может не завершиться никогда — ждём не больше 600 мс
+async function resumeSoft(){if(!ctx||ctx.state==='running')return;try{await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,600))])}catch(e){}}
+function setClock(a){if(a===useAudio)return;const p=tcPos(S,now()).p;useAudio=a;S.af=p;S.at=now();lastFrame=null;fbQ=null;push();
+  log(a?'Часы: звуковая карта':'Часы: таймер компьютера — звук недоступен, LTC не выходит; MTC, Art-Net и OSC работают');
+  $('dAudio').className='dot '+(a?'ok':'bad');$('tAudio').textContent=a?'Звук: '+(ctx.sampleRate/1000)+' кГц':'Звук: нет — часы ПК'}
+// сторож: пока звук идёт, такт даёт звуковая карта; если нет — таймер компьютера (каждые 4 мс)
+setInterval(()=>{const pn=performance.now();let alive=false;
+  if(ctx){const ct=ctx.currentTime;if(ct!==lastCt){lastCt=ct;lastCtAt=pn}alive=ctx.state==='running'&&pn-lastCtAt<300}
+  if(alive!==useAudio&&(alive||ctx||S.play))setClock(alive);
+  if(useAudio||!S.play){fbQ=null;return}
+  const r=tcPos(S,now());if(r.c)return;const q=Math.floor(r.p*4);
+  if(fbQ===null){fbQ=q;onQ(q);return}
+  if(q!==fbQ){const d=q>fbQ?1:-1;let n=0;while(fbQ!==q&&n++<8){fbQ+=d;onQ(fbQ)}fbQ=q}},4);
 async function listDevices(){try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audiooutput'&&d.deviceId!=='default');
   const sel=$('ltcDev');sel.innerHTML='<option value="">По умолчанию</option>';ds.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||('Аудиовыход '+(i+1));sel.appendChild(o)});sel.value=cfg.ltc.dev||''}catch(e){}}
 async function applySink(){if(ctx&&ctx.setSinkId)try{await ctx.setSinkId(cfg.ltc.dev||'');}catch(e){log('Не удалось выбрать аудиовыход')}}
@@ -520,7 +533,7 @@ async function applySink(){if(ctx&&ctx.setSinkId)try{await ctx.setSinkId(cfg.ltc
 function setState(s){state=s;const el=$('sState');el.textContent={play:'ПУСК',pause:'ПАУЗА',stop:'СТОП',end:'КОНЕЦ',tod:'ВРЕМЯ СУТОК'}[s];el.classList.toggle('air',s==='play'||s==='tod');
   $('bPlay').classList.toggle('on',s==='play'||s==='tod');$('icPlay').innerHTML=(s==='play'||s==='tod')?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':'<path d="M7 4v16l13-8z"/>';$('tc').classList.toggle('play',s==='play'||s==='tod')}
 async function play(){
-  await ensureAudio();if(!ctx)return;
+  try{await ensureAudio()}catch(e){log('Звук не запустился: '+(e.message||e))}
   if(cfg.mode==='tod'){S.play=true;S.sp=1;S.af=todFrames();S.at=now();lastFrame=null;push();setState('tod');sendFull(Math.floor(S.af));return}
   if(S.play)return;const t=now();
   if(S.end==='stop'&&((S.sp>0&&S.af>=S.hi)||(S.sp<0&&S.af<=S.lo)))S.af=startF;
@@ -693,7 +706,7 @@ function prSum(p){const c=merge(clone(DEF),clone(p.cfg)),o=[['ltc','LTC'],['mtc'
   return(RATES[c.fps]||RATES['25']).lb+' fps · '+(c.mode==='tod'?'время суток':(c.dir<0?'назад от ':'с ')+c.start+(c.end?' до '+c.end+(c.endMode==='loop'?', луп':''):''))+' · '+(o.join(', ')||'без выходов')}
 function renderPresets(){const L=prAll();const ae=document.activeElement,keep=ae&&ae.dataset&&ae.dataset.rn;let html='<div class="pgh">Мои</div>';
   if(!userP.length)html+='<p class="s dim" style="margin:2px 10px 8px">Пока нет — настройте генератор и сохраните внизу</p>';
-  const row=(x,i)=>{const own=x.id[0]==='u';return`<div class="prr${x.id===activeP?' on':''}${i===prSel?' sel':''}" role="option" data-i="${i}"><div>${own?`<input class="nm" data-rn="${x.id.slice(1)}" value="${esc(x.p.n)}" aria-label="Название пресета">`:`<div class="nm">${esc(x.p.n)}</div>`}<div class="sm">${esc(prSum(x.p))}</div></div>${own?`<div class="ac"><button class="b" type="button" data-ow="${x.id.slice(1)}" title="Записать текущие настройки в этот пресет">Перезаписать</button><button class="b" type="button" data-pd="${x.id.slice(1)}" aria-label="Удалить пресет">×</button></div>`:''}</div>`};
+  const row=(x,i)=>{const own=x.id[0]==='u';return`<div class="prr${x.id===activeP?' on':''}${i===prSel?' sel':''}" role="option" data-i="${i}"><div>${own?`<input class="nm" data-rn="${x.id.slice(1)}" value="${esc(x.p.n)}" aria-label="Название пресета">`:`<div class="nm">${esc(x.p.n)}</div>`}<div class="sm">${esc(prSum(x.p))}</div></div><div class="ac"><button class="b go" type="button" data-go="${i}" title="Применить и пустить таймкод" aria-label="Применить и пустить ${esc(x.p.n)}">▶</button>${own?`<button class="b" type="button" data-ow="${x.id.slice(1)}" title="Записать текущие настройки в этот пресет">Перезаписать</button><button class="b" type="button" data-pd="${x.id.slice(1)}" aria-label="Удалить пресет">×</button>`:''}</div></div>`};
   L.forEach((x,i)=>{if(x.id[0]==='u')html+=row(x,i)});html+='<div class="pgh">Встроенные</div>';L.forEach((x,i)=>{if(x.id[0]==='b')html+=row(x,i)});
   $('prList').innerHTML=html;
   if(keep!==undefined){const el=$('prList').querySelector(`[data-rn="${keep}"]`);if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}}}
@@ -706,6 +719,7 @@ function applyPreset(id){const p=id[0]==='b'?BUILTIN[+id.slice(1)]:userP[+id.sli
 function saveNew(n){n=(n||'').trim()||('Пресет '+(userP.length+1));userP.push({n,cfg:clone(cfg)});ls.set('vltc.presets',userP);activeP='u'+(userP.length-1);prSel=prAll().findIndex(x=>x.id===activeP);renderPresets();log('Сохранён пресет: '+n)}
 $('prAddF').onsubmit=e=>{e.preventDefault();saveNew($('pName').value);$('pName').value=''};
 $('prList').addEventListener('click',e=>{
+  const go=e.target.closest('[data-go]');if(go){applyPreset(prAll()[+go.dataset.go].id);if(cfg.mode!=='tod')play();return}
   const ow=e.target.closest('[data-ow]');if(ow){const i=+ow.dataset.ow;userP[i].cfg=clone(cfg);ls.set('vltc.presets',userP);activeP='u'+i;renderPresets();log('Перезаписан пресет: '+userP[i].n);return}
   const pd=e.target.closest('[data-pd]');if(pd){const i=+pd.dataset.pd,n=userP[i].n;userP.splice(i,1);ls.set('vltc.presets',userP);if(activeP==='u'+i)activeP=null;else if(activeP&&activeP[0]==='u'&&+activeP.slice(1)>i)activeP='u'+(+activeP.slice(1)-1);prSel=Math.min(prSel,prAll().length-1);renderPresets();log('Удалён пресет: '+n);return}
   if(e.target.closest('input'))return;const r=e.target.closest('.prr');if(r)applyPreset(prAll()[+r.dataset.i].id)});
@@ -807,6 +821,7 @@ window.tcgSelfTestLtc=()=>{const res={};
     s.af=framesFromTC({h:1,m:2,s:3,f:4},s);const g=new Gen(sr,()=>{});g.set({S:s,L:{on:true,amp:.5,ch:3,ub:[0,0,0,0,0,0,0,0],off:0,hold:false,ok:true}});
     const A=new Float32Array(sr*2);g.render(A,null,A.length,0);const d=decodeLtc(A,sr,R.r);res[key]={first:d[0],count:d.length}}
   return res};
+window.tcgSelfTestRun=async(port)=>{applyPreset('b0');cfg.an.ip='127.0.0.1:'+port;applyCfg();await play();await new Promise(r=>setTimeout(r,1500));const st=state,clock=useAudio?'audio':'timer';pause();return{state:st,clock}};
 window.tcgSelfTestNet=(port)=>{const T={h:1,m:2,s:3,f:4};const okA=udp('127.0.0.1',port,artTC(T,1));const okO=udp('127.0.0.1',port,oMsg('/timecode',[['s','01:02:03:04']]));return okA&&okO};
 
 /* ---------- старт ---------- */
