@@ -131,7 +131,8 @@ function selftest(dir) {
         rep.ltcOk = ["24", "25", "30"].every((k) => L[k] && L[k].first === "01:02:03:05" && L[k].count > 40) && L["29.97df"] && L["29.97df"].first === "01:02:03;05";
         rep.artnetOk = got.some((p) => p.artnet && p.op === 0x9700 && p.tc === "1:2:3:4" && p.type === 1);
         rep.oscOk = got.some((p) => p.osc === "/timecode" && p.str.includes("01:02:03:04"));
-        rep.ok = rep.native === true && rep.ltcOk && rep.artnetOk && rep.oscOk;
+        rep.styleOk = !/rgba\(0, 0, 0, 0\)|transparent/.test(String(rep.background));   // цвета должны работать и в старом Electron (Mojave)
+        rep.ok = rep.native === true && rep.ltcOk && rep.artnetOk && rep.oscOk && rep.styleOk;
       } catch (e) { rep.error = String(e && e.stack || e); }
       try { rx.close(); } catch (x) { /* закрыт */ }
       done();
