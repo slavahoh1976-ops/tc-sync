@@ -162,7 +162,7 @@ footer a { color: var(--mute); }
   fetch('https://api.github.com/repos/' + REPO + '/releases', { headers: { Accept: 'application/vnd.github+json' } })
     .then(r => r.ok ? r.json() : Promise.reject(r.status))
     .then(j => { window.__fresh = 1; return j; })
-    .then(j => render(j.filter(r => !r.draft).map(r => ({ tag: r.tag_name, date: String(r.published_at || '').slice(0, 10), url: r.html_url,
+    .then(j => render(j.filter(r => !r.draft && /^v\d/.test(r.tag_name)).map(r => ({ tag: r.tag_name, date: String(r.published_at || '').slice(0, 10), url: r.html_url,
       assets: (r.assets || []).map(a => ({ name: a.name, size: a.size, url: a.browser_download_url })) }))))
     .catch(() => {});
 }

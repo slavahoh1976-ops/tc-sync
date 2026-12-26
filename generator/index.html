@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="tcg-shell" content="1">
+<title>Генератор таймкода</title>
+<meta name="claude:search" content="Генератор таймкода SMPTE для шоу и видео: LTC звуком, MIDI Time Code, Art-Net Timecode и OSC. Большое табло таймкода, транспорт, локейт, луп, обратный отсчёт, время суток, метки и пресеты. Тёмная пультовая панель в стиле видеорежиссёрского софта, экспорт LTC в WAV.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9ecf1,#0c0e12);--pn:light-dark(#ffffff,#15181e);--pn2:light-dark(#f2f4f7,#1c2027);--ln:light-dark(#d6dbe3,#272c35);--ink:light-dark(#10131a,#e8ecf2);--dim:light-dark(#596273,#8a94a6);--ac:#2f7cff;--acs:light-dark(#dfe9ff,#14244a);--air:#ff3b3b;--tc:light-dark(#0b0d11,#f4f7fb)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;background:var(--pn2);border:1px solid var(--ln);border-radius:7px;height:40px;padding:0 10px;width:100%}
+textarea{height:auto;padding:8px 10px;font:13px/1.4 "JetBrains Mono",monospace}
+input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.b{min-height:40px;padding:0 14px;border-radius:7px;border:1px solid var(--ln);background:var(--pn2);cursor:pointer;font-weight:600;white-space:nowrap}
+.b:hover{border-color:var(--ac)}.b.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.b:disabled{opacity:.4;cursor:default}
+.mono{font-family:"JetBrains Mono",monospace;font-variant-numeric:tabular-nums}
+.dim{color:var(--dim)}small,.s{font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:#111318;color:#e8ecf2;border-bottom:1px solid #000;flex-wrap:wrap}
+.hlogo{height:30px;width:auto;display:block;user-select:none;-webkit-user-drag:none}
+header h1{font-size:17px;margin:0;font-weight:600}
+.verb{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:7px;border:1px solid #2a2f39;background:#1a1d24;font:600 14px Consolas,"JetBrains Mono",monospace;color:#8c9bab;cursor:pointer;white-space:nowrap}
+.verb .upd-ic{width:15px;height:15px;flex:none}.verb:hover{color:#fff}
+.verb.has-upd{color:#fff;border-color:var(--ac);background:#14244a;animation:updBlink 1.2s ease-in-out infinite}
+@keyframes updBlink{50%{background:var(--ac)}}
+.verb.busy .upd-ic{animation:updSpin 1s linear infinite}@keyframes updSpin{to{transform:rotate(360deg)}}
+.hst{margin-left:auto;display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#8a94a6}
+.dot{background:#2a2f39}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ln);margin-right:6px;vertical-align:1px}
+.dot.ok{background:var(--ac)}.dot.bad{background:var(--air)}
+</style>
+<header>
+  <img class="hlogo" alt="VIDEO LAND" src="data:image/webp;base64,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">
+  <h1>Генератор таймкода</h1>
+  <button class="verb" id="tcVer" type="button" title="Версия — нажмите, чтобы проверить обновления"><svg class="upd-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="tcVerNo"></span></button>
+  <div class="hst"><span><i class="dot" id="dAudio"></i><span id="tAudio">Звук: не запущен</span></span><span><i class="dot" id="dMidi"></i><span id="tMidi">MIDI: —</span></span><span><i class="dot" id="dBr"></i><span id="tBr">Мост: нет</span></span></div>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;padding:14px;max-width:1500px;margin:0 auto}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:14px}
+.pn{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:16px}
+.pn h2{font-size:15px;margin:0 0 12px;font-weight:700;display:flex;align-items:center;gap:10px}
+.pn h2 .r{margin-left:auto;font-weight:500}
+.hero{padding:22px 22px 18px;container-type:inline-size}
+.tcw{display:flex;align-items:baseline;justify-content:center;gap:10px;flex-wrap:wrap}
+#tc{font:700 clamp(34px,13.6cqw,150px)/1 "JetBrains Mono",monospace;font-variant-numeric:tabular-nums;color:var(--tc);letter-spacing:-.02em;text-align:center;transition:color .1s}
+#tc.play{color:var(--air)}
+.st{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
+.tag{font-size:13px;font-weight:600;padding:4px 10px;border-radius:6px;background:var(--pn2);border:1px solid var(--ln)}
+.tag.air{background:var(--air);border-color:var(--air);color:#fff}
+.tag.ac{background:var(--acs);border-color:var(--ac)}
+.prog{height:10px;border-radius:5px;background:var(--pn2);border:1px solid var(--ln);margin:16px 0 6px;cursor:pointer;position:relative;overflow:hidden}
+.prog i{position:absolute;inset:0 auto 0 0;background:var(--ac);width:0}
+.pl{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
+@media(max-width:600px){.pl{flex-wrap:wrap;gap:2px 12px}#pInfo{order:3;flex-basis:100%;text-align:center}.tb{width:56px;height:52px}.tr{gap:8px}}
+.tr{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.tb{width:64px;height:56px;border-radius:10px;border:1px solid var(--ln);background:var(--pn2);cursor:pointer;display:grid;place-items:center}
+.tb svg{width:24px;height:24px;fill:currentColor}
+.tb:hover{border-color:var(--ac)}.tb.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.tb.rec.on{background:var(--air);border-color:var(--air)}
+.jog{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.jog .b{min-width:56px;padding:0 10px}
+.loc{display:flex;gap:8px;max-width:420px;margin:14px auto 0}
+.loc input{text-align:center;font-family:"JetBrains Mono",monospace}
+</style>
+<main>
+<div class="col">
+  <section class="pn hero" aria-label="Табло">
+    <div class="tcw"><div id="tc">00:00:00:00</div></div>
+    <div class="st">
+      <span class="tag" id="sState">СТОП</span>
+      <span class="tag ac" id="sRate">25 fps</span>
+      <span class="tag" id="sDir">Вперёд ×1</span>
+      <span class="tag" id="sMode">Свободный</span>
+      <span class="tag" id="sEnd">Без конца</span>
+    </div>
+    <div class="prog" id="prog" title="Клик — перейти"><i id="progI"></i></div>
+    <div class="pl"><span id="pLo">—</span><span id="pInfo" class="mono">кадр 0 · 0.000 с</span><span id="pHi">—</span></div>
+    <div class="tr">
+      <button class="tb" id="bHome" title="В начало (Home)" aria-label="В начало"><svg viewBox="0 0 24 24"><path d="M5 5h2v14H5zM20 5v14L9 12z"/></svg></button>
+      <button class="tb" id="bRev" title="Назад (R — смена направления)" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M17 4v16L4 12z"/></svg></button>
+      <button class="tb rec" id="bPlay" title="Пуск / пауза (Пробел)" aria-label="Пуск"><svg viewBox="0 0 24 24" id="icPlay"><path d="M7 4v16l13-8z"/></svg></button>
+      <button class="tb" id="bStop" title="Стоп и в начало (Esc)" aria-label="Стоп"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg></button>
+      <button class="tb" id="bLoop" title="Луп (L)" aria-label="Луп"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg></button>
+    </div>
+    <div class="jog" aria-label="Шаг">
+      <button class="b" data-j="-1800">−1 мин</button><button class="b" data-j="-250">−10 с</button><button class="b" data-j="-25">−1 с</button><button class="b" data-j="-1">−1 к</button>
+      <button class="b" data-j="1">+1 к</button><button class="b" data-j="25">+1 с</button><button class="b" data-j="250">+10 с</button><button class="b" data-j="1800">+1 мин</button>
+    </div>
+    <form class="loc" id="locF"><input id="locIn" inputmode="numeric" placeholder="Перейти: 01:00:00:00" aria-label="Перейти на таймкод"><button class="b">Перейти</button></form>
+  </section>
+
+<style>
+#scope{width:100%;height:120px;display:block;border-radius:8px;background:var(--pn2)}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--dim);margin-top:8px}
+.leg b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+</style>
+  <section class="pn">
+    <h2>LTC-кадр в эфире <span class="r s dim mono" id="ubShow">UB 00000000</span></h2>
+    <canvas id="scope" aria-label="Осциллограмма LTC текущего кадра"></canvas>
+    <div class="leg" id="leg"></div>
+  </section>
+
+<style>
+.cues{display:grid;gap:6px}
+.cue{display:grid;grid-template-columns:30px 150px minmax(0,1fr) 40px;gap:6px;align-items:center}
+.cue .n{font-size:13px;color:var(--dim);text-align:center}
+.cue .go{font-family:"JetBrains Mono",monospace;padding:0 8px}
+.cue .x{padding:0;min-width:40px}
+@media(max-width:520px){.cue{grid-template-columns:24px 128px minmax(0,1fr) 40px}}
+</style>
+  <section class="pn">
+    <h2>Метки <span class="r s dim">клавиши 1–9 · M — добавить</span></h2>
+    <div class="cues" id="cues"></div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="b" id="cueAdd">+ Метка на текущем</button><button class="b" id="cueStart">Старт = текущий</button><button class="b" id="cueEnd">Конец = текущий</button></div>
+  </section>
+
+<style>
+.log{font:13px/1.5 "JetBrains Mono",monospace;color:var(--dim);max-height:150px;overflow:auto;white-space:pre-wrap}
+</style>
+  <section class="pn">
+    <h2>Журнал</h2>
+    <div class="log" id="log"></div>
+  </section>
+</div>
+
+<style>
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:460px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim)}
+label.f>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--ln);background:var(--pn2);cursor:pointer;font-size:13px;font-weight:600}
+.chip:hover{border-color:var(--ac)}.chip.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.chip.u{border-style:dashed}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.row>input{flex:1 1 160px;width:auto}
+.seg{display:flex;border:1px solid var(--ln);border-radius:7px;overflow:hidden}
+.seg button{flex:1;min-height:38px;border:0;background:var(--pn2);cursor:pointer;font-weight:600;font-size:13px}
+.seg button.on{background:var(--ac);color:#fff}
+</style>
+<div class="col">
+  <section class="pn">
+    <h2>Пресеты</h2>
+    <div class="chips" id="presets"></div>
+    <div class="row"><input id="pName" placeholder="Название нового пресета" aria-label="Название пресета"><button class="b" id="pSave">Сохранить</button><button class="b" id="pUpd" disabled>Обновить</button><button class="b" id="pDel" disabled>Удалить</button></div>
+    <div class="row"><button class="b" id="pExp">Экспорт пресетов</button><label class="b" style="display:inline-flex;align-items:center">Импорт…<input type="file" id="pImp" accept=".json,application/json" hidden></label></div>
+  </section>
+
+  <section class="pn">
+    <h2>Генератор</h2>
+    <div class="grid2">
+      <label class="f"><span>Частота кадров</span><select id="fps"></select></label>
+      <label class="f"><span>Режим</span><select id="mode"><option value="free">Свободный (транспорт)</option><option value="tod">Время суток (TOD)</option></select></label>
+      <label class="f"><span>Старт</span><input id="startTc" class="mono" inputmode="numeric"></label>
+      <label class="f"><span>Конец (пусто — без конца)</span><input id="endTc" class="mono" inputmode="numeric" placeholder="—"></label>
+      <label class="f"><span>В конце</span><select id="endMode"><option value="stop">Остановиться</option><option value="loop">Луп</option><option value="cont">Продолжать</option></select></label>
+      <label class="f"><span>Направление</span><div class="seg"><button id="dirF" type="button">Вперёд</button><button id="dirR" type="button">Назад</button></div></label>
+      <label class="f"><span>Скорость <b id="spV" class="mono">×1.00</b></span><input id="speed" type="range" min="0.25" max="2" step="0.05" style="padding:0"></label>
+      <label class="f"><span>Сдвиг TOD, часы</span><input id="todOff" type="number" step="1" min="-23" max="23"></label>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px"><input type="checkbox" id="keep" style="width:20px;height:20px">Слать Art-Net / OSC и на паузе (для консолей, которым нужен поток)</label>
+  </section>
+
+<style>
+.out{border:1px solid var(--ln);border-radius:10px;padding:12px;background:var(--pn)}
+.out+.out{margin-top:10px}
+.oh{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.oh b{font-size:15px}.oh .s{color:var(--dim)}
+.lamp{width:12px;height:12px;border-radius:50%;background:var(--ln);margin-left:auto;flex:none}
+.lamp.on{background:var(--ac);box-shadow:0 0 8px var(--ac)}
+.sw{position:relative;width:46px;height:26px;flex:none}
+.sw input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
+.sw i{position:absolute;inset:0;border-radius:13px;background:var(--ln);transition:.15s}
+.sw i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}
+.sw input:checked+i{background:var(--ac)}.sw input:checked+i::after{left:23px}
+.sw input:focus-visible+i{outline:2px solid var(--ac);outline-offset:2px}
+.warn{font-size:13px;color:var(--air);margin-top:8px}
+.out.off .ob{opacity:.55}
+</style>
+  <section class="pn">
+    <h2>Выходы</h2>
+    <div class="out" id="oLtc">
+      <div class="oh"><span class="sw"><input type="checkbox" id="ltcOn" aria-label="LTC включён"><i></i></span><b>LTC</b><span class="s">звук, SMPTE 12M</span><span class="lamp" id="lLtc"></span></div>
+      <div class="ob grid3">
+        <label class="f"><span>Уровень <b id="ltcDbV" class="mono"></b></span><input id="ltcDb" type="range" min="-36" max="0" step="1" style="padding:0"></label>
+        <label class="f"><span>Канал</span><select id="ltcCh"><option value="3">L + R</option><option value="1">Левый</option><option value="2">Правый</option></select></label>
+        <label class="f"><span>Сдвиг, кадры</span><input id="ltcOff" type="number" step="1"></label>
+        <label class="f"><span>User bits (hex)</span><input id="ltcUb" class="mono" maxlength="8"></label>
+        <label class="f"><span>&nbsp;</span><button class="b" id="ubDate" type="button">UB = дата</button></label>
+        <label class="f"><span>На паузе</span><select id="ltcHold"><option value="0">Тишина</option><option value="1">Держать кадр</option></select></label>
+        <label class="f" style="grid-column:1/-1" id="devW"><span>Аудиовыход</span><select id="ltcDev"><option value="">По умолчанию</option></select></label>
+      </div>
+      <div class="warn" id="ltcW" hidden>LTC существует только для 24 / 25 / 29.97 / 30 fps.</div>
+    </div>
+    <div class="out" id="oMtc">
+      <div class="oh"><span class="sw"><input type="checkbox" id="mtcOn" aria-label="MTC включён"><i></i></span><b>MTC</b><span class="s">MIDI Time Code</span><span class="lamp" id="lMtc"></span></div>
+      <div class="ob grid3">
+        <label class="f" style="grid-column:span 2"><span>MIDI-порт</span><select id="mtcPort"><option value="">— нет портов —</option></select></label>
+        <label class="f"><span>Сдвиг, кадры</span><input id="mtcOff" type="number" step="1"></label>
+      </div>
+      <div class="row"><button class="b" id="mtcScan" type="button">Найти порты</button><span class="s dim" id="mtcMsg" style="align-self:center">Quarter Frame + Full Frame при перемотке</span></div>
+      <div class="warn" id="mtcW" hidden>MTC существует только для 24 / 25 / 29.97 / 30 fps.</div>
+    </div>
+    <div class="out" id="oAn">
+      <div class="oh"><span class="sw"><input type="checkbox" id="anOn" aria-label="Art-Net включён"><i></i></span><b>Art-Net</b><span class="s">ArtTimeCode, UDP</span><span class="lamp" id="lAn"></span></div>
+      <div class="ob grid3">
+        <label class="f" style="grid-column:span 2"><span>IP (broadcast или узел)</span><input id="anIp" class="mono"></label>
+        <label class="f"><span>Порт</span><input id="anPort" type="number"></label>
+        <label class="f"><span>Сдвиг, кадры</span><input id="anOff" type="number" step="1"></label>
+        <label class="f" style="grid-column:span 2"><span>Быстрый выбор</span><select id="anQuick"><option value="">—</option><option>2.255.255.255</option><option>10.255.255.255</option><option>192.168.1.255</option><option>255.255.255.255</option><option>127.0.0.1</option></select></label>
+      </div>
+      <div class="warn" id="anW" hidden>Art-Net Timecode существует только для 24 / 25 / 29.97 / 30 fps.</div>
+    </div>
+    <div class="out" id="oOsc">
+      <div class="oh"><span class="sw"><input type="checkbox" id="oscOn" aria-label="OSC включён"><i></i></span><b>OSC</b><span class="s">UDP, любые частоты</span><span class="lamp" id="lOsc"></span></div>
+      <div class="ob grid3">
+        <label class="f" style="grid-column:span 2"><span>IP</span><input id="oscIp" class="mono"></label>
+        <label class="f"><span>Порт</span><input id="oscPort" type="number"></label>
+        <label class="f" style="grid-column:span 2"><span>Адрес</span><input id="oscAddr" class="mono"></label>
+        <label class="f"><span>Сдвиг, кадры</span><input id="oscOff" type="number" step="1"></label>
+        <label class="f" style="grid-column:1/-1"><span>Формат</span><select id="oscFmt"><option value="str">Строка «HH:MM:SS:FF»</option><option value="ints">4 int: часы, мин, сек, кадры</option><option value="split">Отдельно: /адрес/hours, /minutes, /seconds, /frames</option><option value="sec">float: секунды</option><option value="frames">int: номер кадра</option></select></label>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px"><input id="brUrl" class="mono" aria-label="Адрес моста"><button class="b" id="brGo" type="button">Подключить мост</button></div>
+    <p class="s dim" id="brNote" style="margin:8px 0 0">Art-Net и OSC идут через маленький мост на компьютере — браузер сам UDP слать не умеет.</p>
+  </section>
+
+  <section class="pn">
+    <h2>LTC в WAV</h2>
+    <div class="grid2">
+      <label class="f"><span>Длительность, с</span><input id="wLen" type="number" min="1" max="7200" value="60"></label>
+      <label class="f"><span>Частота</span><select id="wSr"><option>44100</option><option selected>48000</option><option>96000</option></select></label>
+      <label class="f"><span>Разрядность</span><select id="wBits"><option value="16">16 бит</option><option value="24" selected>24 бит</option></select></label>
+      <label class="f"><span>Каналы</span><select id="wCh"><option value="1">Моно</option><option value="2">Стерео</option></select></label>
+    </div>
+    <div class="row"><button class="b" id="wGo">Сохранить WAV от «Старт»</button><span class="s dim" id="wMsg" style="align-self:center"></span></div>
+  </section>
+
+<style>
+.help ol{margin:0;padding-left:20px}.help li{margin-bottom:6px}
+.help code{font:13px "JetBrains Mono",monospace;background:var(--pn2);padding:1px 5px;border-radius:4px}
+kbd{font:12px "JetBrains Mono",monospace;border:1px solid var(--ln);border-radius:4px;padding:1px 5px;background:var(--pn2)}
+</style>
+  <section class="pn help">
+    <h2>Подключение</h2>
+    <ol class="s">
+      <li><b>LTC</b> — аудиовыход компьютера в линейный вход приёмника (Resolume, grandMA, звуковая карта сервера). Уровень −18…−10 dBFS обычно хватает.</li>
+      <li><b>MTC</b> — нужен MIDI-порт: на Windows виртуальный <code>loopMIDI</code>, на Mac — шина IAC (Audio MIDI Setup). Затем «Найти порты».</li>
+      <li id="brHelp"><b>Art-Net и OSC</b> — положить <code>tc-bridge.js</code> рядом с этим файлом, запустить <code>node tc-bridge.js</code> и открыть <code>http://127.0.0.1:8765</code>. Мост подключится сам.</li>
+    </ol>
+    <div class="row"><button class="b" id="brCopy">Скопировать код моста</button><span class="s dim" id="brCopyMsg" style="align-self:center"></span></div>
+    <p class="s dim" style="margin:12px 0 0"><kbd>Пробел</kbd> пуск/пауза · <kbd>Esc</kbd> стоп · <kbd>Home</kbd> в начало · <kbd>←</kbd><kbd>→</kbd> ±1 кадр (<kbd>Shift</kbd> ±1 с, <kbd>Alt</kbd> ±10 с) · <kbd>↑</kbd><kbd>↓</kbd> ±1 мин · <kbd>L</kbd> луп · <kbd>R</kbd> направление · <kbd>G</kbd> перейти · <kbd>M</kbd> метка</p>
+  </section>
+</div>
+</main>
+
+<style>
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;z-index:50;padding:16px}
+#modal.on{display:grid}
+#modal .box{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:20px;max-width:440px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#modal h3{margin:0 0 8px;font-size:18px}#modal p{margin:0 0 16px;white-space:pre-line;color:var(--dim)}
+#modal .row{justify-content:flex-end}
+</style>
+<div id="modal" role="dialog" aria-modal="true"><div class="box"><h3 id="mT"></h3><p id="mX"></p><div class="row" id="mB"></div></div></div>
+<textarea id="bridgeSrc" hidden>// tc-bridge.js — мост для «Генератора таймкода» (VIDEO LAND)
+// Запуск: node tc-bridge.js [порт]   затем открыть http://127.0.0.1:8765
+// Без зависимостей. Принимает пакеты по WebSocket и шлёт их в UDP (Art-Net, OSC).
+const http=require('http'),crypto=require('crypto'),dgram=require('dgram'),fs=require('fs'),path=require('path');
+const PORT=+process.argv[2]||8765;
+const udp=dgram.createSocket('udp4');
+udp.bind(()=>{udp.setBroadcast(true)});
+const page=path.join(__dirname,'tc-generator.html');
+const srv=http.createServer((q,r)=>{fs.readFile(page,(e,d)=>{if(e){r.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});r.end('Положите tc-generator.html рядом с tc-bridge.js');return}
+  r.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});r.end(d)})});
+srv.on('upgrade',(req,sock)=>{
+  const key=req.headers['sec-websocket-key'];if(!key){sock.destroy();return}
+  const acc=crypto.createHash('sha1').update(key+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+acc+'\r\n\r\n');
+  sock.setNoDelay(true);console.log('Генератор подключён');
+  let buf=Buffer.alloc(0);
+  sock.on('data',d=>{buf=Buffer.concat([buf,d]);
+    for(;;){if(buf.length<2)return;const op=buf[0]&15;let len=buf[1]&127,off=2;
+      if(len===126){if(buf.length<4)return;len=buf.readUInt16BE(2);off=4}
+      else if(len===127){if(buf.length<10)return;len=Number(buf.readBigUInt64BE(2));off=10}
+      const masked=buf[1]&128;if(buf.length<off+(masked?4:0)+len)return;
+      let mk=null;if(masked){mk=buf.subarray(off,off+4);off+=4}
+      const pl=Buffer.from(buf.subarray(off,off+len));if(mk)for(let i=0;i<pl.length;i++)pl[i]^=mk[i&3];
+      buf=buf.subarray(off+len);
+      if(op===8){sock.end();return}
+      if(op===2&&pl.length>3){const n=pl[0];const host=pl.subarray(1,1+n).toString();const port=pl.readUInt16BE(1+n);
+        udp.send(pl.subarray(3+n),port,host,e=>{if(e)console.log('UDP',host+':'+port,e.message)})}}});
+  sock.on('error',()=>{});sock.on('close',()=>console.log('Генератор отключён'));
+});
+srv.listen(PORT,'127.0.0.1',()=>console.log('Мост таймкода: http://127.0.0.1:'+PORT));
+</textarea>
+
+<script id="core">
+/* Общее ядро: работает и на странице, и внутри AudioWorklet */
+function tcDay(S){return S.df?(S.N*600-9*S.dp)*144:S.N*86400}
+function tcFromFrames(fr,S){
+  const day=tcDay(S);fr=Math.floor(fr);fr=((fr%day)+day)%day;
+  if(S.df){const p10=S.N*600-9*S.dp,pm=S.N*60-S.dp,D=Math.floor(fr/p10),M=fr%p10;
+    fr+=9*S.dp*D+(M>=S.dp?S.dp*Math.floor((M-S.dp)/pm):0)}
+  const N=S.N;return{h:Math.floor(fr/(N*3600))%24,m:Math.floor(fr/(N*60))%60,s:Math.floor(fr/N)%60,f:fr%N}
+}
+function framesFromTC(T,S){
+  let n=((T.h*60+T.m)*60+T.s)*S.N+T.f;
+  if(S.df){const tm=T.h*60+T.m;n-=S.dp*(tm-Math.floor(tm/10))}
+  return n
+}
+function tcPos(S,t){
+  if(!S.play)return{p:S.af,c:false};
+  let p=S.af+(t-S.at)*S.r*S.sp,c=false;
+  if(S.end!=='cont'&&S.hi>S.lo){
+    if(S.end==='loop'){const L=S.hi-S.lo;if((S.sp>0&&p>=S.hi)||(S.sp<0&&p<S.lo))p=S.lo+(((p-S.lo)%L)+L)%L}
+    else if(S.sp>0&&S.af<S.hi&&p>=S.hi){p=S.hi;c=true}
+    else if(S.sp<0&&S.af>S.lo&&p<=S.lo){p=S.lo;c=true}
+  }
+  return{p,c}
+}
+function ltcBits(T,S,ub){
+  const b=new Uint8Array(80),put=(o,v,n)=>{for(let i=0;i<n;i++)b[o+i]=(v>>i)&1};
+  put(0,T.f%10,4);put(4,ub[0],4);put(8,Math.floor(T.f/10),2);b[10]=S.df?1:0;put(12,ub[1],4);
+  put(16,T.s%10,4);put(20,ub[2],4);put(24,Math.floor(T.s/10),3);put(28,ub[3],4);
+  put(32,T.m%10,4);put(36,ub[4],4);put(40,Math.floor(T.m/10),3);put(44,ub[5],4);
+  put(48,T.h%10,4);put(52,ub[6],4);put(56,Math.floor(T.h/10),2);put(60,ub[7],4);
+  const sync=[0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,1];for(let i=0;i<16;i++)b[64+i]=sync[i];
+  let ones=0;for(let i=0;i<80;i++)ones+=b[i];
+  if(ones&1)b[S.N===25?59:27]=1; /* бит коррекции полярности: каждый кадр начинается с одного уровня */
+  return b
+}
+class Gen{
+  constructor(sr,emit){this.sr=sr;this.emit=emit;this.S={play:false,af:0,at:0,sp:1,r:25,N:25,df:false,dp:0,lo:0,hi:0,end:'cont'};
+    this.L={on:false,amp:.25,ch:3,ub:[0,0,0,0,0,0,0,0],off:0,hold:false,ok:true};this.cf=null;this.lq=null;this.y=0;this.k=1-Math.exp(-1/(sr*14e-6))}
+  set(d){if(d.S){this.S=d.S;this.lq=null}if(d.L)this.L=d.L;this.cf=null}
+  build(f){this.bits=ltcBits(tcFromFrames(f,this.S),this.S,this.L.ub);const p=new Uint16Array(81);for(let i=0;i<80;i++)p[i+1]=p[i]+this.bits[i];this.pre=p;this.cf=f}
+  render(A,B,n,t0){const S=this.S,L=this.L,dt=1/this.sr;
+    for(let i=0;i<n;i++){const t=t0+i*dt,r=tcPos(S,t),p=r.p,run=S.play&&!r.c;
+      if(run){const q=Math.floor(p*4);if(q!==this.lq){this.lq=q;this.emit(q,t)}}
+      let v=0;
+      if(L.on&&L.ok){let fp=null;
+        if(run)fp=p+L.off;else if(L.hold&&(S.play||S.af>=0)){const x=t*S.r;fp=Math.floor(p)+L.off+(x-Math.floor(x))}
+        if(fp!==null){const f=Math.floor(fp);if(f!==this.cf)this.build(f);const bp=(fp-f)*80,b=Math.min(79,bp|0),h=(bp-b)>=.5&&this.bits[b];
+          v=((this.pre[b]+b+1+(h?1:0))&1)?L.amp:-L.amp}}
+      this.y+=(v-this.y)*this.k;
+      A[i]=(L.ch&1)?this.y:0;if(B)B[i]=(L.ch&2)?this.y:0}}
+}
+</script>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const APP_VERSION = "1.0.0";
+const APP_REPO="slavahoh1976-ops/tc-sync",FILE_BASE="TC-Generator",TAG_PREFIX="gen-v";
+const NATIVE=!!window.TCG_NATIVE;
+const WK=`\nclass P extends AudioWorkletProcessor{constructor(){super();this.g=new Gen(sampleRate,(q,t)=>this.port.postMessage([q,t]));this.port.onmessage=e=>this.g.set(e.data)}process(i,o){const c=o[0];if(c&&c[0])this.g.render(c[0],c[1],c[0].length,currentTime);return true}}\nregisterProcessor('ltc-gen',P);`;
+const RATES={'23.976':{N:24,r:24000/1001,df:0,t:0,lb:'23.976'},'24':{N:24,r:24,df:0,t:0,lb:'24'},'25':{N:25,r:25,df:0,t:1,lb:'25'},
+ '29.97df':{N:30,r:30000/1001,df:1,t:2,lb:'29.97 DF'},'29.97':{N:30,r:30000/1001,df:0,t:3,lb:'29.97 ND'},'30df':{N:30,r:30,df:1,t:2,lb:'30 DF'},'30':{N:30,r:30,df:0,t:3,lb:'30'},
+ '48':{N:48,r:48,df:0,t:-1,lb:'48'},'50':{N:50,r:50,df:0,t:-1,lb:'50'},'59.94df':{N:60,r:60000/1001,df:1,t:-1,lb:'59.94 DF'},'59.94':{N:60,r:60000/1001,df:0,t:-1,lb:'59.94 ND'},'60':{N:60,r:60,df:0,t:-1,lb:'60'}};
+const DEF={fps:'25',mode:'free',start:'00:00:00:00',end:'',endMode:'stop',dir:1,speed:1,todOff:0,keep:false,
+ ltc:{on:true,db:-18,ch:3,ub:'00000000',hold:0,off:0,dev:''},mtc:{on:false,port:'',off:0},
+ an:{on:false,ip:'2.255.255.255',port:6454,off:0},osc:{on:false,ip:'127.0.0.1',port:8000,addr:'/timecode',fmt:'str',off:0},
+ cues:[{n:'Начало',tc:'00:00:00:00'}]};
+const OFF={ltc:{on:false},mtc:{on:false},an:{on:false},osc:{on:false}};
+const P=(n,c)=>({n,b:1,cfg:c});
+const BUILTIN=[
+ P('Resolume · LTC 25',{fps:'25',mode:'free',start:'00:00:00:00',end:'',ltc:{on:true,db:-18},mtc:{on:false},an:{on:false},osc:{on:false}}),
+ P('grandMA · Art-Net 25',{fps:'25',mode:'free',start:'00:00:00:00',end:'',keep:true,ltc:{on:false},mtc:{on:false},an:{on:true,ip:'2.255.255.255',port:6454},osc:{on:false}}),
+ P('DAW / Ableton · MTC 25',{fps:'25',mode:'free',start:'00:00:00:00',end:'',ltc:{on:false},mtc:{on:true},an:{on:false},osc:{on:false}}),
+ P('Кино 24',{fps:'24',mode:'free',start:'01:00:00:00',end:'',ltc:{on:true},mtc:{on:false},an:{on:false},osc:{on:false}}),
+ P('23.976',{fps:'23.976',mode:'free',start:'01:00:00:00',end:'',ltc:{on:true},mtc:{on:false},an:{on:false},osc:{on:false}}),
+ P('NTSC 29.97 DF',{fps:'29.97df',mode:'free',start:'01:00:00:00',end:'',ltc:{on:true},mtc:{on:false},an:{on:false},osc:{on:false}}),
+ P('30 fps',{fps:'30',mode:'free',start:'00:00:00:00',end:'',ltc:{on:true},mtc:{on:false},an:{on:false},osc:{on:false}}),
+ P('Время суток · всё',{fps:'25',mode:'tod',ltc:{on:true},mtc:{on:true},an:{on:true},osc:{on:true}}),
+ P('Обратный отсчёт 10 мин',{fps:'25',mode:'free',start:'00:10:00:00',end:'00:00:00:00',endMode:'stop',dir:-1,speed:1,ltc:{on:true},mtc:{on:false},an:{on:false},osc:{on:false}}),
+ P('Шоу-луп 5 мин',{fps:'25',mode:'free',start:'01:00:00:00',end:'01:05:00:00',endMode:'loop',dir:1,speed:1,ltc:{on:true},mtc:{on:false},an:{on:false},osc:{on:false}}),
+ P('Все выходы 25',{fps:'25',mode:'free',start:'00:00:00:00',end:'',ltc:{on:true},mtc:{on:true},an:{on:true},osc:{on:true}}),
+ P('OSC 60 fps',{fps:'60',mode:'free',start:'00:00:00:00',end:'',ltc:{on:false},mtc:{on:false},an:{on:false},osc:{on:true}})];
+
+const clone=o=>JSON.parse(JSON.stringify(o));
+const isObj=o=>o&&typeof o==='object'&&!Array.isArray(o);
+function merge(a,b){for(const k in b){if(isObj(b[k])&&isObj(a[k]))merge(a[k],b[k]);else a[k]=clone(b[k])}return a}
+const getP=(o,p)=>p.split('.').reduce((x,k)=>x?.[k],o);
+function setP(o,p,v){const k=p.split('.');const last=k.pop();k.reduce((x,y)=>x[y],o)[last]=v}
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let cfg=merge(clone(DEF),ls.get('vltc.cfg')||{});
+let userP=ls.get('vltc.presets')||[];
+let activeP=null;
+const S={play:false,af:0,at:0,sp:1,r:25,N:25,df:false,dp:0,lo:0,hi:0,end:'cont'};
+const L={on:false,amp:.125,ch:3,ub:[0,0,0,0,0,0,0,0],off:0,hold:false,ok:true};
+let ctx=null,node=null,genSet=null,appliedFps=null,startF=0,lastFrame=null,shownF=null,state='stop',todN=0;
+const sent={ltc:0,mtc:0,an:0,osc:0};
+let midi=null,midiOut=null,ws=null,dl=null;
+const isLocal=location.protocol==='http:'&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+
+function log(m){const d=new Date(),t=[d.getHours(),d.getMinutes(),d.getSeconds()].map(x=>String(x).padStart(2,'0')).join(':');const el=$('log');el.textContent=(t+'  '+m+'\n'+el.textContent).slice(0,4000)}
+const pad=n=>String(n).padStart(2,'0');
+const fmt=T=>pad(T.h)+':'+pad(T.m)+':'+pad(T.s)+(S.df?';':':')+pad(T.f);
+const fr2tc=f=>fmt(tcFromFrames(f,S));
+function parseTC(str){
+  str=String(str||'').trim();if(!str)return null;let a;
+  if(/[:;.,\s]/.test(str))a=str.split(/[:;.,\s]+/).filter(Boolean).map(Number);
+  else{if(!/^\d+$/.test(str))return null;const d=str.padStart(8,'0').slice(-8);a=[d.slice(0,2),d.slice(2,4),d.slice(4,6),d.slice(6,8)].map(Number)}
+  while(a.length<4)a.unshift(0);a=a.slice(-4);if(a.some(isNaN))return null;
+  let[h,m,s,f]=a;if(h>23||m>59||s>59||f>=S.N)return null;
+  if(S.df&&s===0&&m%10!==0&&f<S.dp)f=S.dp;
+  return framesFromTC({h,m,s,f},S)
+}
+function setRate(R){S.r=R.r;S.N=R.N;S.df=!!R.df;S.dp=R.df?R.N/15:0}
+const now=()=>ctx?ctx.currentTime:performance.now()/1000;
+const curP=()=>tcPos(S,now()).p;
+function push(){if(genSet)genSet({S:{...S},L:{...L,ub:[...L.ub]}})}
+function todFrames(){const d=new Date();return(d.getHours()*3600+d.getMinutes()*60+d.getSeconds()+d.getMilliseconds()/1000+(+cfg.todOff||0)*3600)*S.r}
+function save(){ls.set('vltc.cfg',cfg)}
+function parseUB(h){h=(String(h||'').replace(/[^0-9a-f]/gi,'')+'00000000').slice(0,8);const u=[];for(let i=0;i<8;i++)u[7-i]=parseInt(h[i],16);return u}
+
+/* ---------- применение настроек ---------- */
+function applyCfg(){
+  const R=RATES[cfg.fps]||RATES['25'],t=now();let p=tcPos(S,t).p;
+  if(appliedFps!==cfg.fps){if(appliedFps!==null){const T=tcFromFrames(p,S);setRate(R);T.f=Math.min(T.f,R.N-1);p=framesFromTC(T,S)}else setRate(R);appliedFps=cfg.fps}
+  S.af=p;S.at=t;
+  const a=parseTC(cfg.start);startF=a??0;const b=String(cfg.end||'').trim()?parseTC(cfg.end):null;
+  if(b!==null&&b!==startF){S.lo=Math.min(startF,b);S.hi=Math.max(startF,b);S.end=cfg.endMode}else{S.lo=S.hi=0;S.end='cont'}
+  if(cfg.mode==='tod'){S.end='cont';S.sp=1}else S.sp=cfg.dir*cfg.speed;
+  const ok=R.t>=0;
+  L.on=!!cfg.ltc.on;L.amp=10**(cfg.ltc.db/20);L.ch=+cfg.ltc.ch;L.ub=parseUB(cfg.ltc.ub);L.off=cfg.ltc.off|0;L.hold=!!+cfg.ltc.hold;L.ok=ok;
+  push();uiState();save();shownF=null;
+}
+function uiState(){
+  const R=RATES[cfg.fps],ok=R.t>=0;
+  $('ltcW').hidden=ok;$('mtcW').hidden=ok;$('anW').hidden=ok;
+  for(const[id,k]of[['oLtc','ltc'],['oMtc','mtc'],['oAn','an'],['oOsc','osc']])$(id).classList.toggle('off',!cfg[k].on);
+  $('dirF').classList.toggle('on',cfg.dir>0);$('dirR').classList.toggle('on',cfg.dir<0);
+  $('spV').textContent='×'+(+cfg.speed).toFixed(2);$('ltcDbV').textContent=cfg.ltc.db+' dBFS';
+  $('sRate').textContent=R.lb+' fps';
+  $('sDir').textContent=(cfg.mode==='tod'?'Вперёд ×1':(cfg.dir>0?'Вперёд':'Назад')+' ×'+(+cfg.speed).toFixed(2));
+  $('sMode').textContent=cfg.mode==='tod'?'Время суток':'Свободный';
+  $('sEnd').textContent=S.end==='cont'?'Без конца':S.end==='loop'?'Луп':'Стоп в конце';
+  $('bLoop').classList.toggle('on',cfg.endMode==='loop'&&S.end!=='cont');
+  $('bRev').classList.toggle('on',cfg.dir<0);
+  const tod=cfg.mode==='tod';for(const id of['bHome','bRev','bLoop','startTc','endTc','endMode','speed','dirF','dirR'])$(id).disabled=tod;
+  document.querySelectorAll('.jog .b').forEach(b=>b.disabled=tod);$('locIn').disabled=tod;
+  $('ubShow').textContent='UB '+(cfg.ltc.ub||'').toUpperCase().padEnd(8,'0');
+  $('pLo').textContent=S.end!=='cont'?fr2tc(S.lo):'—';$('pHi').textContent=S.end!=='cont'?fr2tc(S.hi):'—';
+  document.querySelectorAll('.jog .b').forEach(b=>{const j=+b.dataset.j,a=Math.abs(j);b.dataset.f=String(Math.sign(j)*(a===1?1:a===25?S.N:a===250?S.N*10:S.N*60))});
+}
+
+/* ---------- звук ---------- */
+async function ensureAudio(){
+  if(ctx){if(ctx.state!=='running')try{await ctx.resume()}catch(e){}return}
+  const p=curP();
+  try{ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'})}catch(e){log('Web Audio недоступен');return}
+  try{const url=URL.createObjectURL(new Blob([$('core').textContent,WK],{type:'application/javascript'}));
+    await ctx.audioWorklet.addModule(url);
+    node=new AudioWorkletNode(ctx,'ltc-gen',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});
+    node.port.onmessage=e=>onQ(e.data[0]);genSet=d=>node.port.postMessage(d);log('Звук: AudioWorklet, '+ctx.sampleRate+' Гц')}
+  catch(e){const g=new Gen(ctx.sampleRate,q=>onQ(q));node=ctx.createScriptProcessor(1024,1,2);
+    node.onaudioprocess=ev=>{const o=ev.outputBuffer;g.render(o.getChannelData(0),o.getChannelData(1),o.length,ev.playbackTime)};
+    genSet=d=>g.set(clone(d));log('Звук: резервный движок (ScriptProcessor), '+ctx.sampleRate+' Гц')}
+  node.connect(ctx.destination);
+  try{await ctx.resume()}catch(e){}
+  S.af=p;S.at=ctx.currentTime;push();
+  $('dAudio').className='dot ok';$('tAudio').textContent='Звук: '+(ctx.sampleRate/1000)+' кГц';
+  if(ctx.setSinkId){listDevices();applySink()}else $('devW').hidden=true;
+}
+async function listDevices(){try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audiooutput'&&d.deviceId!=='default');
+  const sel=$('ltcDev');sel.innerHTML='<option value="">По умолчанию</option>';ds.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||('Аудиовыход '+(i+1));sel.appendChild(o)});sel.value=cfg.ltc.dev||''}catch(e){}}
+async function applySink(){if(ctx&&ctx.setSinkId)try{await ctx.setSinkId(cfg.ltc.dev||'');}catch(e){log('Не удалось выбрать аудиовыход')}}
+
+/* ---------- транспорт ---------- */
+function setState(s){state=s;const el=$('sState');el.textContent={play:'ПУСК',pause:'ПАУЗА',stop:'СТОП',end:'КОНЕЦ',tod:'ВРЕМЯ СУТОК'}[s];el.classList.toggle('air',s==='play'||s==='tod');
+  $('bPlay').classList.toggle('on',s==='play'||s==='tod');$('icPlay').innerHTML=(s==='play'||s==='tod')?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':'<path d="M7 4v16l13-8z"/>';$('tc').classList.toggle('play',s==='play'||s==='tod')}
+async function play(){
+  await ensureAudio();if(!ctx)return;
+  if(cfg.mode==='tod'){S.play=true;S.sp=1;S.af=todFrames();S.at=now();lastFrame=null;push();setState('tod');sendFull(Math.floor(S.af));return}
+  if(S.play)return;const t=now();
+  if(S.end==='stop'&&((S.sp>0&&S.af>=S.hi)||(S.sp<0&&S.af<=S.lo)))S.af=startF;
+  S.at=t;S.play=true;lastFrame=null;push();setState('play');sendFull(Math.floor(S.af));
+}
+function pause(end){if(!S.play)return;S.af=Math.floor(curP());S.play=false;push();setState(end?'end':'pause');sendStill()}
+function stop(){S.play=false;S.af=cfg.mode==='tod'?Math.floor(curP()):startF;S.at=now();push();setState('stop');sendStill()}
+function toggle(){S.play?(cfg.mode==='tod'?stop():pause()):play()}
+function locate(f){if(cfg.mode==='tod')return;const day=tcDay(S);f=((Math.round(f)%day)+day)%day;S.af=f;S.at=now();lastFrame=null;push();if(!S.play){sendStill();if(state==='end')setState('pause')}else sendFull(f)}
+function nudge(d){locate(Math.floor(curP())+d)}
+
+/* ---------- MTC ---------- */
+function onQ(q){
+  if(!S.play)return;const R=RATES[cfg.fps];
+  if(R.t>=0&&cfg.mtc.on&&midiOut){const pc=((q%8)+8)%8,T=tcFromFrames((q-pc)/4+(cfg.mtc.off|0),S);
+    const v=[T.f&15,T.f>>4,T.s&15,T.s>>4,T.m&15,T.m>>4,T.h&15,(T.h>>4)|(R.t<<1)][pc];
+    try{midiOut.send([0xF1,(pc<<4)|v]);sent.mtc=performance.now()}catch(e){}}
+  const f=Math.floor(q/4);if(f!==lastFrame){lastFrame=f;netSend(f)}
+}
+function sendFull(f){const R=RATES[cfg.fps];if(R.t<0||!cfg.mtc.on||!midiOut||!midi?.sysexEnabled)return;
+  const T=tcFromFrames(f+(cfg.mtc.off|0),S);try{midiOut.send([0xF0,0x7F,0x7F,0x01,0x01,(R.t<<5)|T.h,T.m,T.s,T.f,0xF7]);sent.mtc=performance.now()}catch(e){}}
+function sendStill(){const f=Math.floor(S.af);sendFull(f);netSend(f)}
+async function initMidi(){
+  if(!navigator.requestMIDIAccess){midiState(false,'MIDI: браузер не умеет');$('mtcMsg').textContent='Web MIDI есть в Chrome и Edge';return}
+  try{midi=await navigator.requestMIDIAccess({sysex:true})}catch(e){try{midi=await navigator.requestMIDIAccess();$('mtcMsg').textContent='Без SysEx: Full Frame не отправляется'}catch(e2){midiState(false,'MIDI: запрещён');$('mtcMsg').textContent='Доступ к MIDI запрещён. Откройте программу через мост (http://127.0.0.1:8765).';return}}
+  midi.onstatechange=fillMidi;fillMidi();
+}
+function fillMidi(){if(!midi)return;const sel=$('mtcPort'),outs=[...midi.outputs.values()];sel.innerHTML='';
+  if(!outs.length){sel.innerHTML='<option value="">— нет портов —</option>';midiOut=null;midiState(false,'MIDI: нет портов');return}
+  outs.forEach(o=>{const e=document.createElement('option');e.value=o.name;e.textContent=o.name;sel.appendChild(e)});
+  let m=outs.find(o=>o.name===cfg.mtc.port)||outs[0];sel.value=m.name;if(cfg.mtc.port!==m.name){cfg.mtc.port=m.name;save()}midiOut=m;midiState(true,'MIDI: '+m.name)}
+function midiState(ok,t){$('dMidi').className='dot '+(ok?'ok':'bad');$('tMidi').textContent=t}
+
+/* ---------- Art-Net / OSC через мост ---------- */
+const te=new TextEncoder();
+function artTC(T,type){const b=new Uint8Array(19);b.set(te.encode('Art-Net'));b[9]=0x97;b[11]=14;b[14]=T.f;b[15]=T.s;b[16]=T.m;b[17]=T.h;b[18]=type;return b}
+function oStr(s){const e=te.encode(s),b=new Uint8Array(Math.ceil((e.length+1)/4)*4);b.set(e);return b}
+function oMsg(addr,args){const parts=[oStr(addr),oStr(','+args.map(a=>a[0]).join(''))];
+  for(const[t,v]of args){if(t==='s')parts.push(oStr(v));else{const b=new Uint8Array(4),dv=new DataView(b.buffer);t==='i'?dv.setInt32(0,v):dv.setFloat32(0,v);parts.push(b)}}
+  const n=parts.reduce((a,b)=>a+b.length,0),o=new Uint8Array(n);let k=0;for(const p of parts){o.set(p,k);k+=p.length}return o}
+function oscPk(f){const a=cfg.osc.addr||'/timecode',T=tcFromFrames(f,S);
+  switch(cfg.osc.fmt){case'ints':return[oMsg(a,[['i',T.h],['i',T.m],['i',T.s],['i',T.f]])];
+    case'split':return[oMsg(a+'/hours',[['i',T.h]]),oMsg(a+'/minutes',[['i',T.m]]),oMsg(a+'/seconds',[['i',T.s]]),oMsg(a+'/frames',[['i',T.f]])];
+    case'sec':return[oMsg(a,[['f',f/S.r]])];case'frames':return[oMsg(a,[['i',f]])];default:return[oMsg(a,[['s',fmt(T)]])]}}
+function udp(host,port,data){if(NATIVE){try{window.TCG_NATIVE.udp(host,port,data);return true}catch(e){return false}}if(!ws||ws.readyState!==1)return false;const h=te.encode(host),b=new Uint8Array(3+h.length+data.length);
+  b[0]=h.length;b.set(h,1);b[1+h.length]=(port>>8)&255;b[2+h.length]=port&255;b.set(data,3+h.length);try{ws.send(b);return true}catch(e){return false}}
+function netSend(f){const R=RATES[cfg.fps];
+  if(cfg.an.on&&R.t>=0&&udp(cfg.an.ip,+cfg.an.port||6454,artTC(tcFromFrames(f+(cfg.an.off|0),S),R.t)))sent.an=performance.now();
+  if(cfg.osc.on){let ok=false;for(const pk of oscPk(f+(cfg.osc.off|0)))ok=udp(cfg.osc.ip,+cfg.osc.port||8000,pk)||ok;if(ok)sent.osc=performance.now()}}
+let brAuto=isLocal;
+function connectBridge(){try{ws&&ws.close()}catch(e){}ws=null;const url=$('brUrl').value.trim();
+  try{const w=new WebSocket(url);ws=w;w.binaryType='arraybuffer';
+    w.onopen=()=>{brState(true,'Мост: подключён');log('Мост подключён: '+url)};
+    w.onclose=()=>{if(ws!==w)return;brState(false,'Мост: нет');if(brAuto)setTimeout(()=>{if(ws===w)connectBridge()},2000)}}
+  catch(e){brState(false,'Мост: заблокирован');log('Подключение к мосту заблокировано на этой странице — откройте http://127.0.0.1:8765')}}
+function brState(ok,t){$('dBr').className='dot '+(ok?'ok':'bad');$('tBr').textContent=t}
+setInterval(()=>{if(!S.play&&cfg.keep)netSend(Math.floor(S.af))},1000/25);
+
+/* ---------- табло и осциллограф ---------- */
+const FIELDS=[[0,4,'кадры','#2f7cff'],[8,2,'кадры','#2f7cff'],[16,4,'сек','#a970ff'],[24,3,'сек','#a970ff'],[32,4,'мин','#ff8a3d'],[40,3,'мин','#ff8a3d'],[48,4,'часы','#ff3b3b'],[56,2,'часы','#ff3b3b'],[64,16,'sync','#8a94a6']];
+$('leg').innerHTML=[['#2f7cff','кадры'],['#a970ff','секунды'],['#ff8a3d','минуты'],['#ff3b3b','часы'],['#8a94a6','синхрослово'],['currentColor','user bits / флаги']].map(([c,n])=>`<span><b style="background:${c};opacity:${c==='currentColor'?.25:.8}"></b>${n}</span>`).join('');
+function drawScope(f){const cv=$('scope'),w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1;if(!w)return;
+  if(cv.width!==w*dpr){cv.width=w*dpr;cv.height=h*dpr}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
+  const R=RATES[cfg.fps];if(R.t<0){g.fillStyle=getComputedStyle(document.body).color;g.globalAlpha=.6;g.font='14px Inter';g.fillText('LTC не существует для '+R.lb+' fps',14,h/2);g.globalAlpha=1;return}
+  const bits=ltcBits(tcFromFrames(f+(cfg.ltc.off|0),S),S,L.ub),bw=w/80;
+  for(const[o,n,,c]of FIELDS){g.fillStyle=c;g.globalAlpha=.16;g.fillRect(o*bw,0,n*bw,h)}g.globalAlpha=1;
+  const ink=getComputedStyle(document.body).color;g.strokeStyle=ink;g.lineWidth=1.6;g.beginPath();
+  let lv=1;const y=v=>v>0?h*.22:h*.62;g.moveTo(0,y(lv));
+  for(let i=0;i<80;i++){const x=i*bw;lv=-lv;g.lineTo(x,y(-lv));g.lineTo(x,y(lv));if(bits[i]){g.lineTo(x+bw/2,y(lv));lv=-lv;g.lineTo(x+bw/2,y(lv))}g.lineTo(x+bw,y(lv))}
+  g.stroke();g.font='11px "JetBrains Mono",monospace';g.fillStyle=ink;g.globalAlpha=.75;
+  if(bw>=7)for(let i=0;i<80;i++)g.fillText(bits[i],i*bw+bw/2-3,h-10);g.globalAlpha=1}
+function tick(){
+  const t=now(),r=tcPos(S,t);
+  if(S.play&&r.c&&S.end==='stop')pause(true);
+  if(cfg.mode==='tod'&&S.play&&++todN%60===0){const tf=todFrames();if(Math.abs(tf-r.p)>1){S.af=tf;S.at=t;push()}}
+  const f=Math.floor(r.p);
+  if(f!==shownF){shownF=f;$('tc').textContent=fr2tc(f);drawScope(f);
+    let info='кадр '+f+' · '+(f/S.r).toFixed(3)+' с';
+    if(S.end!=='cont'){const left=S.sp>0?S.hi-f:f-S.lo;if(left>=0){const sec=Math.round(left/S.r);info+=' · осталось '+(sec>=3600?Math.floor(sec/3600)+':':'')+pad(Math.floor(sec/60)%60)+':'+pad(sec%60)}}
+    $('pInfo').textContent=info}
+  $('progI').style.width=S.hi>S.lo?Math.max(0,Math.min(100,(r.p-S.lo)/(S.hi-S.lo)*100))+'%':'0';
+  const pn=performance.now(),run=S.play&&!r.c;
+  $('lLtc').classList.toggle('on',cfg.ltc.on&&L.ok&&!!ctx&&(run||L.hold));
+  $('lMtc').classList.toggle('on',pn-sent.mtc<120);$('lAn').classList.toggle('on',pn-sent.an<120);$('lOsc').classList.toggle('on',pn-sent.osc<120);
+  requestAnimationFrame(tick)}
+
+/* ---------- метки ---------- */
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderCues(){$('cues').innerHTML=cfg.cues.length?cfg.cues.map((c,i)=>`<div class="cue"><span class="n">${i+1}</span><button class="b go" data-go="${i}">${esc(c.tc)}</button><input data-nm="${i}" value="${esc(c.n)}" aria-label="Название метки ${i+1}"><button class="b x" data-del="${i}" aria-label="Удалить метку">×</button></div>`).join(''):'<p class="s dim" style="margin:0">Меток нет</p>'}
+function goCue(i){const c=cfg.cues[i];if(!c)return;const f=parseTC(c.tc);if(f!==null)locate(f)}
+$('cues').addEventListener('click',e=>{const g=e.target.closest('[data-go]'),d=e.target.closest('[data-del]');if(g)goCue(+g.dataset.go);if(d){cfg.cues.splice(+d.dataset.del,1);save();renderCues()}});
+$('cues').addEventListener('input',e=>{const i=e.target.dataset.nm;if(i!==undefined){cfg.cues[+i].n=e.target.value;save()}});
+function addCue(){cfg.cues.push({n:'Метка '+(cfg.cues.length+1),tc:fr2tc(Math.floor(curP()))});save();renderCues()}
+$('cueAdd').onclick=addCue;
+$('cueStart').onclick=()=>{cfg.start=fr2tc(Math.floor(curP()));$('startTc').value=cfg.start;applyCfg()};
+$('cueEnd').onclick=()=>{cfg.end=fr2tc(Math.floor(curP()));$('endTc').value=cfg.end;applyCfg()};
+
+/* ---------- привязка полей ---------- */
+$('fps').innerHTML=Object.entries(RATES).map(([k,r])=>`<option value="${k}">${r.lb} fps${r.t<0?' — только OSC':''}</option>`).join('');
+const BINDS=[['fps','fps'],['mode','mode'],['startTc','start'],['endTc','end'],['endMode','endMode'],['speed','speed','n'],['todOff','todOff','n'],['keep','keep','c'],
+ ['ltcOn','ltc.on','c'],['ltcDb','ltc.db','n'],['ltcCh','ltc.ch','n'],['ltcUb','ltc.ub'],['ltcHold','ltc.hold','n'],['ltcOff','ltc.off','n'],['ltcDev','ltc.dev'],
+ ['mtcOn','mtc.on','c'],['mtcPort','mtc.port'],['mtcOff','mtc.off','n'],['anOn','an.on','c'],['anIp','an.ip'],['anPort','an.port','n'],['anOff','an.off','n'],
+ ['oscOn','osc.on','c'],['oscIp','osc.ip'],['oscPort','osc.port','n'],['oscAddr','osc.addr'],['oscFmt','osc.fmt'],['oscOff','osc.off','n']];
+function fillUI(){for(const[id,p,t]of BINDS){const e=$(id),v=getP(cfg,p);if(t==='c')e.checked=!!v;else e.value=v??''}renderCues();renderPresets()}
+for(const[id,p,t]of BINDS){const e=$(id);const ev=(e.type==='range'||e.type==='checkbox'||e.tagName==='SELECT')?'input':'change';
+  e.addEventListener(ev,async()=>{let v=t==='c'?e.checked:t==='n'?(+e.value||0):e.value;
+    if(id==='startTc'||id==='endTc'){if(String(v).trim()){const f=parseTC(v);if(f===null){e.value=getP(cfg,p);log('Неверный таймкод: '+v);return}v=fr2tc(f);e.value=v}}
+    if(id==='ltcUb'){v=String(v).replace(/[^0-9a-f]/gi,'').toUpperCase().slice(0,8);e.value=v}
+    const wasMode=cfg.mode;setP(cfg,p,v);activeP=null;renderPresets();
+    if(id==='fps'){applyCfg();$('startTc').value=cfg.start=fr2tc(startF);if(cfg.end){const f=parseTC(cfg.end);cfg.end=f===null?'':fr2tc(f);$('endTc').value=cfg.end}renderCues();applyCfg();return}
+    applyCfg();
+    if(id==='mode'&&wasMode!==cfg.mode){if(cfg.mode==='tod')play();else stop()}
+    if(id==='startTc'&&!S.play)locate(startF);
+    if(id==='mtcOn'&&v&&!midi)initMidi();if(id==='mtcPort'&&midi)fillMidi();
+    if(id==='ltcDev')applySink();if(id==='ltcOn'&&v)ensureAudio();
+  })}
+$('dirF').onclick=()=>{cfg.dir=1;activeP=null;renderPresets();applyCfg()};
+$('dirR').onclick=()=>{cfg.dir=-1;activeP=null;renderPresets();applyCfg()};
+$('anQuick').onchange=e=>{if(e.target.value){cfg.an.ip=e.target.value;$('anIp').value=cfg.an.ip;save();e.target.value=''}};
+$('ubDate').onclick=()=>{const d=new Date();cfg.ltc.ub=pad(d.getDate())+pad(d.getMonth()+1)+pad(d.getFullYear()%100)+'00';$('ltcUb').value=cfg.ltc.ub;applyCfg()};
+$('mtcScan').onclick=initMidi;
+
+/* ---------- кнопки транспорта ---------- */
+$('bPlay').onclick=toggle;$('bStop').onclick=stop;$('bHome').onclick=()=>locate(startF);
+$('bRev').onclick=()=>{cfg.dir=-cfg.dir;applyCfg()};
+$('bLoop').onclick=()=>{if(S.end==='cont'&&!cfg.end){log('Для лупа задайте «Конец»');$('endTc').focus();return}cfg.endMode=cfg.endMode==='loop'?'stop':'loop';$('endMode').value=cfg.endMode;applyCfg()};
+document.querySelectorAll('.jog .b').forEach(b=>b.onclick=()=>nudge(+b.dataset.f));
+$('locF').onsubmit=e=>{e.preventDefault();const f=parseTC($('locIn').value);if(f===null){log('Неверный таймкод: '+$('locIn').value);return}locate(f);$('locIn').value='';$('locIn').blur()};
+$('prog').onclick=e=>{if(S.hi<=S.lo)return;const r=$('prog').getBoundingClientRect();locate(S.lo+(e.clientX-r.left)/r.width*(S.hi-S.lo))};
+addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey)return;const k=e.key;let h=true;
+  if(k===' ')toggle();else if(k==='Escape')stop();else if(k==='Home')locate(startF);
+  else if(k==='ArrowLeft'||k==='ArrowRight'){const s=k==='ArrowLeft'?-1:1;nudge(s*(e.altKey?S.N*10:e.shiftKey?S.N:1))}
+  else if(k==='ArrowUp'||k==='ArrowDown')nudge((k==='ArrowUp'?1:-1)*S.N*60);
+  else if(k==='l'||k==='L'||k==='д'||k==='Д')$('bLoop').click();else if(k==='r'||k==='R'||k==='к'||k==='К')$('bRev').click();
+  else if(k==='m'||k==='M'||k==='ь'||k==='Ь')addCue();else if(k==='g'||k==='G'||k==='п'||k==='П')$('locIn').focus();
+  else if(/^[1-9]$/.test(k))goCue(+k-1);else h=false;if(h)e.preventDefault()});
+
+/* ---------- пресеты ---------- */
+function renderPresets(){$('presets').innerHTML=BUILTIN.map((p,i)=>`<button class="chip${activeP==='b'+i?' on':''}" data-p="b${i}">${esc(p.n)}</button>`).join('')+userP.map((p,i)=>`<button class="chip u${activeP==='u'+i?' on':''}" data-p="u${i}">${esc(p.n)}</button>`).join('');
+  const u=activeP&&activeP[0]==='u';$('pUpd').disabled=!u;$('pDel').disabled=!u}
+function snapshot(){const c=clone(cfg);return c}
+function applyPreset(id){const p=id[0]==='b'?BUILTIN[+id.slice(1)]:userP[+id.slice(1)];if(!p)return;
+  const cues=cfg.cues;S.play=false;cfg=merge(clone(DEF),clone(p.cfg));if(!p.cfg.cues)cfg.cues=cues;activeP=id;
+  appliedFps=appliedFps||cfg.fps;fillUI();applyCfg();setState('stop');
+  if(cfg.mode==='tod')play();else locate(startF);
+  if(cfg.mtc.on&&!midi)initMidi();else if(midi)fillMidi();
+  applySink();log('Пресет: '+p.n)}
+$('presets').onclick=e=>{const b=e.target.closest('[data-p]');if(b)applyPreset(b.dataset.p)};
+$('pSave').onclick=()=>{const n=$('pName').value.trim()||('Пресет '+(userP.length+1));userP.push({n,cfg:snapshot()});ls.set('vltc.presets',userP);activeP='u'+(userP.length-1);$('pName').value='';renderPresets();log('Сохранён пресет: '+n)};
+$('pUpd').onclick=()=>{const i=+activeP.slice(1);userP[i].cfg=snapshot();ls.set('vltc.presets',userP);log('Обновлён пресет: '+userP[i].n)};
+$('pDel').onclick=()=>{const i=+activeP.slice(1),n=userP[i].n;userP.splice(i,1);ls.set('vltc.presets',userP);activeP=null;renderPresets();log('Удалён пресет: '+n)};
+$('pExp').onclick=async()=>{const j=JSON.stringify({app:'vl-tc-generator',v:1,presets:userP.length?userP:[{n:'Текущие настройки',cfg:snapshot()}]},null,1);
+  if(await saveFile('tc-presets.json',new Blob([j],{type:'application/json'})))log('Пресеты сохранены в файл');
+  else try{await navigator.clipboard.writeText(j);log('Пресеты скопированы в буфер')}catch(e){}};
+$('pImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());const arr=(d.presets||[]).filter(p=>p&&p.n&&isObj(p.cfg));userP=userP.concat(arr);ls.set('vltc.presets',userP);renderPresets();log('Импортировано пресетов: '+arr.length)}catch(err){log('Файл пресетов не читается')}e.target.value=''};
+
+/* ---------- файлы ---------- */
+async function saveFile(name,blob){
+  if(NATIVE){try{const r=await window.TCG_NATIVE.save(name,new Uint8Array(await blob.arrayBuffer()));if(r)log('Сохранено: '+r);return !!r}catch(e){log('Не удалось сохранить: '+(e.message||e));return false}}
+  if(dl){try{await dl.save({filename:name,data:blob});return true}catch(e){log(e&&e.code==='declined'?'Сохранение отменено':'Не удалось сохранить: '+(e&&e.code||e));return false}}
+  if(window.self!==window.top&&!isLocal)return false;
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return true}
+function wavBytes(chs,sr,bits){const n=chs[0].length,bps=bits/8,nc=chs.length,data=n*nc*bps,b=new Uint8Array(44+data),dv=new DataView(b.buffer);
+  b.set(te.encode('RIFF'),0);dv.setUint32(4,36+data,true);b.set(te.encode('WAVEfmt '),8);dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,nc,true);
+  dv.setUint32(24,sr,true);dv.setUint32(28,sr*nc*bps,true);dv.setUint16(32,nc*bps,true);dv.setUint16(34,bits,true);b.set(te.encode('data'),36);dv.setUint32(40,data,true);
+  let o=44;const mx=bits===16?32767:8388607;
+  for(let i=0;i<n;i++)for(let c=0;c<nc;c++){let v=Math.round(Math.max(-1,Math.min(1,chs[c][i]))*mx);if(bits===16){dv.setInt16(o,v,true);o+=2}else{if(v<0)v+=16777216;b[o]=v&255;b[o+1]=(v>>8)&255;b[o+2]=(v>>16)&255;o+=3}}
+  return b}
+let crcT=null;function crc32(b){if(!crcT){crcT=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;crcT[n]=c>>>0}}let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=crcT[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zipOne(name,data){const nm=te.encode(name),crc=crc32(data),lh=new Uint8Array(30+nm.length),ch=new Uint8Array(46+nm.length),end=new Uint8Array(22);
+  const a=new DataView(lh.buffer),c=new DataView(ch.buffer),z=new DataView(end.buffer);
+  a.setUint32(0,0x04034b50,true);a.setUint16(4,20,true);a.setUint16(6,0x0800,true);a.setUint32(14,crc,true);a.setUint32(18,data.length,true);a.setUint32(22,data.length,true);a.setUint16(26,nm.length,true);lh.set(nm,30);
+  c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nm.length,true);ch.set(nm,46);
+  z.setUint32(0,0x06054b50,true);z.setUint16(8,1,true);z.setUint16(10,1,true);z.setUint32(12,ch.length,true);z.setUint32(16,lh.length+data.length,true);
+  return new Blob([lh,data,ch,end],{type:'application/zip'})}
+$('wGo').onclick=async()=>{const R=RATES[cfg.fps];if(R.t<0){$('wMsg').textContent='LTC есть только для 24/25/29.97/30 fps';return}
+  const sec=Math.max(1,Math.min(7200,+$('wLen').value||60)),sr=+$('wSr').value,bits=+$('wBits').value,nc=+$('wCh').value;
+  $('wMsg').textContent='Считаю…';await new Promise(r=>setTimeout(r,20));
+  const g=new Gen(sr,()=>{}),s={...S,play:true,at:0,af:cfg.mode==='tod'?todFrames():startF,sp:cfg.mode==='tod'?1:cfg.dir*cfg.speed};if(cfg.mode==='tod')s.end='cont';
+  g.set({S:s,L:{...L,on:true,ok:true,hold:false,ch:3,off:0,ub:[...L.ub]}});
+  const n=Math.round(sec*sr),A=new Float32Array(n),B=nc>1?new Float32Array(n):null;
+  for(let i=0;i<n;i+=16384){const m=Math.min(16384,n-i);g.render(A.subarray(i,i+m),B?B.subarray(i,i+m):null,m,i/sr)}
+  const wav=wavBytes(B?[A,B]:[A],sr,bits),base='LTC_'+R.lb.replace(/\s/g,'')+'fps_'+fr2tc(s.af).replace(/[:;]/g,'-');
+  const ok=dl?await saveFile(base+'.zip',zipOne(base+'.wav',wav)):await saveFile(base+'.wav',new Blob([wav],{type:'audio/wav'}));
+  $('wMsg').textContent=ok?'Готово: '+(wav.length/1048576).toFixed(1)+' МБ'+(dl?' (WAV внутри zip)':''):'Не сохранено'};
+$('brCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('bridgeSrc').value);$('brCopyMsg').textContent='Скопировано — сохраните как tc-bridge.js'}catch(e){$('brCopyMsg').textContent='Буфер недоступен'}};
+$('brGo').onclick=()=>{brAuto=true;connectBridge()};
+
+/* ---------- окно вопроса ---------- */
+function askModal({title,text,buttons}){return new Promise(res=>{$('mT').textContent=title;$('mX').textContent=text;const B=$('mB');B.innerHTML='';
+  buttons.forEach(b=>{const e=document.createElement('button');e.className='b'+(b.def?' on':'');e.textContent=b.label;e.onclick=()=>{$('modal').classList.remove('on');res(b.value)};B.appendChild(e)});
+  $('modal').classList.add('on');B.lastChild&&B.lastChild.focus()})}
+
+/* ---------- обновление (как в других программах VIDEO LAND) ---------- */
+let updInfo=null,updBusy=false,updAsked=false;
+function isNewer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)>(y[i]||0)}return false}
+function verUi(){const b=$('tcVer');$('tcVerNo').textContent=APP_VERSION;b.classList.toggle('has-upd',!!updInfo);
+  b.title=updInfo?'Доступна версия '+updInfo.ver+' — нажмите, чтобы обновить':'Версия '+APP_VERSION+' — нажмите, чтобы проверить обновления'}
+async function fetchUpd(){
+  const r=await fetch('https://api.github.com/repos/'+APP_REPO+'/releases?per_page=40',{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
+  if(!r.ok)throw new Error('GitHub ответил '+r.status);
+  const j=(await r.json()).find(x=>!x.draft&&String(x.tag_name).startsWith(TAG_PREFIX));if(!j)return null;
+  const ver=String(j.tag_name).slice(TAG_PREFIX.length);if(!isNewer(ver,APP_VERSION))return null;
+  const kind=NATIVE?await window.TCG_NATIVE.updateKind():'web',pick=re=>(j.assets||[]).find(a=>re.test(a.name));
+  const a=kind==='setup'?pick(/^TC-Generator-Setup-.*\.exe$/):kind==='portable'?pick(/^TC-Generator-Portable-.*\.exe$/):kind==='mac'?(pick(/^TC-Generator-Mac-.*\.zip$/)||pick(/^TC-Generator-Mac-.*\.dmg$/)):null;
+  const sha=x=>x&&/^sha256:/.test(x.digest||'')?x.digest.slice(7):'';
+  const w=NATIVE?pick(/^TC-Generator-Web-.*\.html$/):null;
+  return{ver,kind,ui:w?{url:w.browser_download_url,name:w.name,sha256:sha(w)}:null,url:a?a.browser_download_url:'',name:a?a.name:'',sha256:sha(a),page:'https://slavahoh1976-ops.github.io/tc-sync/generator/download/'}}
+async function askUpdate(){const u=updInfo;if(!u)return;
+  const how=u.kind==='web'?'Откроется страница загрузки новой версии.':u.ui?'Программа загрузит новую версию и перезапустит окно — несколько секунд. Антивирус не попросит разрешение заново.':(u.kind==='mac'&&/\.dmg$/.test(u.name))?'Новая версия скачается и откроется — перетащите программу в «Программы».':'Программа скачает новую версию, установит её и перезапустится.';
+  const run=S.play?'\n\nСейчас идёт таймкод — лучше обновиться после шоу.':'';
+  const v=await askModal({title:'Доступна версия '+u.ver,text:'У вас '+APP_VERSION+'.\n'+how+run,buttons:[{label:'Позже',value:false},{label:'Обновить',value:true,def:true}]});
+  if(v!==true){try{localStorage.setItem('vltc.updLater',u.ver+'|'+new Date().toDateString())}catch(e){}return}runUpdate()}
+async function checkUpdate(manual,startup){const vb=$('tcVer');if(manual){vb.classList.add('busy');log('Проверяю обновления…')}
+  try{updInfo=await fetchUpd()}catch(e){vb.classList.remove('busy');if(manual)log('Не удалось проверить обновления: '+(e.message||e));return}
+  vb.classList.remove('busy');verUi();
+  if(!updInfo){if(manual)log('Установлена последняя версия — '+APP_VERSION);return}
+  log('Доступна новая версия '+updInfo.ver+' — кнопка версии в шапке мигает');
+  let later='';try{later=localStorage.getItem('vltc.updLater')||''}catch(e){}
+  if(manual||(startup&&!updAsked&&!S.play&&later!==updInfo.ver+'|'+new Date().toDateString())){updAsked=true;askUpdate()}}
+async function runUpdate(){const u=updInfo;if(!u||updBusy)return;
+  if(!NATIVE||(!u.name&&!u.ui)){window.open(u.page,'_blank');return}
+  updBusy=true;const b=$('tcVer');b.disabled=true;b.classList.add('busy');
+  const fail=m=>{updBusy=false;b.disabled=false;b.classList.remove('busy');verUi();log(m)};
+  if(u.ui){window.TCG_NATIVE.onUpdateProgress(p=>{$('tcVerNo').textContent=p>=0?Math.round(p*100)+'%':'…'});
+    try{const r=await window.TCG_NATIVE.uiUpdate(u.ui);if(r==='ui'){log('Новая версия загружена — перезапускаю окно…');return}log('Версии '+u.ver+' нужна новая оболочка — ставлю полностью')}
+    catch(e){log('Обновление страницы не удалось ('+(e.message||e)+') — ставлю полностью')}
+    if(!u.name)return fail('Обновление не удалось')}
+  window.TCG_NATIVE.onUpdateProgress(p=>{$('tcVerNo').textContent=p>=0?'скачиваю '+Math.round(p*100)+'%':'скачиваю…'});
+  try{const res=await window.TCG_NATIVE.update({url:u.url,name:u.name,sha256:u.sha256});
+    if(res==='mac-dmg')log('Открыт DMG — перетащите программу в «Программы»');else if(res==='mac-manual')fail('Новая версия открыта в Finder — перетащите её в «Программы» с заменой');else log('Устанавливаю, программа перезапустится…')}
+  catch(e){fail('Обновление не удалось: '+(e.message||e))}}
+$('tcVer').addEventListener('click',()=>updInfo?askUpdate():checkUpdate(true));
+
+/* ---------- самопроверка сборки (вызывает оболочка при TCG_SELFTEST) ---------- */
+function decodeLtc(A,sr,fps){const half=sr/fps/160;let last=Math.sign(A[0])||1,lt=0;const cells=[],bits=[];
+  for(let i=1;i<A.length;i++){const s=Math.sign(A[i]);if(s&&s!==last){cells.push(i-lt);lt=i;last=s}}
+  for(let i=1;i<cells.length;i++){if(cells[i]<half*1.5){bits.push(1);i++}else bits.push(0)}
+  const str=bits.join(''),out=[];let k=str.indexOf('0011111111111101');
+  while(k>=0&&k+96<=str.length){const fr=str.slice(k+16,k+96).split('').map(Number),v=(o,l)=>fr.slice(o,o+l).reduce((a,b,i)=>a+(b<<i),0);
+    if(fr.slice(64).join('')==='0011111111111101')out.push(pad(v(48,4)+10*v(56,2))+':'+pad(v(32,4)+10*v(40,3))+':'+pad(v(16,4)+10*v(24,3))+(fr[10]?';':':')+pad(v(0,4)+10*v(8,2)));k+=80}
+  return out}
+window.tcgSelfTestLtc=()=>{const res={};
+  for(const key of['25','29.97df','24','30']){const R=RATES[key],sr=48000,s={play:true,af:0,at:0,sp:1,r:R.r,N:R.N,df:!!R.df,dp:R.df?R.N/15:0,lo:0,hi:0,end:'cont'};
+    s.af=framesFromTC({h:1,m:2,s:3,f:4},s);const g=new Gen(sr,()=>{});g.set({S:s,L:{on:true,amp:.5,ch:3,ub:[0,0,0,0,0,0,0,0],off:0,hold:false,ok:true}});
+    const A=new Float32Array(sr*2);g.render(A,null,A.length,0);const d=decodeLtc(A,sr,R.r);res[key]={first:d[0],count:d.length}}
+  return res};
+window.tcgSelfTestNet=(port)=>{const T={h:1,m:2,s:3,f:4};const okA=udp('127.0.0.1',port,artTC(T,1));const okO=udp('127.0.0.1',port,oMsg('/timecode',[['s','01:02:03:04']]));return okA&&okO};
+
+/* ---------- старт ---------- */
+$('brUrl').value=isLocal?`ws://${location.host}/`:'ws://127.0.0.1:8765';
+if(NATIVE){$('brUrl').parentElement.hidden=true;$('brNote').textContent='Art-Net и OSC отправляются по сети напрямую.';$('brCopy').parentElement.hidden=true;
+  $('brHelp').innerHTML='<b>Art-Net и OSC</b> — работают сразу: укажите IP и порт. Для broadcast в сеть 2.x.x.x — 2.255.255.255.'}
+else if(!isLocal)$('brNote').textContent='На этой облачной странице сеть закрыта: Art-Net и OSC заработают, если открыть программу через мост — node tc-bridge.js → http://127.0.0.1:8765.';
+function boot(data){if(data&&isObj(data.cfg))cfg=merge(clone(DEF),data.cfg);
+  fillUI();applyCfg();S.af=startF;push();setState('stop');renderCues();
+  if(NATIVE){brState(true,'Сеть: напрямую');window.TCG_NATIVE.onNetError?.(m=>log('Сеть: '+m))}else if(isLocal)connectBridge();else brState(false,'Мост: нет');
+  verUi();setTimeout(()=>checkUpdate(false,true),4000);
+  if(cfg.mtc.on)initMidi();
+  log('Готово. Нажмите ▶ или пробел — звук запустится по первому нажатию');
+  requestAnimationFrame(tick)}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({cfg}));
+hot?.ready?hot.ready(boot):boot(hot?.data);
+window.claude?.use?.('downloads').then(d=>{dl=d}).catch(()=>{});
+new ResizeObserver(()=>{shownF=null}).observe($('scope'));
+}
+</script>
+</body>
+</html>

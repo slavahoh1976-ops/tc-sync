@@ -1,0 +1,61 @@
+{
+  "name": "tc-generator",
+  "productName": "Генератор таймкода",
+  "version": "1.0.0",
+  "description": "Генератор таймкода VIDEO LAND — LTC, MTC, Art-Net Timecode и OSC",
+  "author": "VIDEO LAND",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable --x64 --publish never",
+    "dist:mac": "electron-builder --mac dir --universal --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "io.github.slavahoh1976-ops.tc-generator",
+    "productName": "TC Generator",
+    "copyright": "© 2026 VIDEO LAND",
+    "electronLanguages": ["ru", "en-US"],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "preload.js", "web/**", "build/icon.png", "package.json"],
+    "win": {
+      "icon": "build/icon.ico",
+      "executableName": "TC-Generator",
+      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Генератор таймкода",
+      "uninstallDisplayName": "Генератор таймкода",
+      "installerLanguages": ["ru_RU"],
+      "language": "1049",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "TC-Generator-Setup-${version}.exe"
+    },
+    "portable": { "artifactName": "TC-Generator-Portable-${version}.exe" },
+    "mac": {
+      "icon": "build/icon.icns",
+      "category": "public.app-category.video",
+      "minimumSystemVersion": "10.14",
+      "target": [{ "target": "dir", "arch": ["universal"] }],
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "darkModeSupport": true,
+      "extendInfo": { "NSHighResolutionCapable": true }
+    }
+  }
+}
