@@ -18,7 +18,7 @@ const MAC = process.platform === "darwin";
 const WIN = process.platform === "win32";
 const REPO = "slavahoh1976-ops/tc-sync";
 const FILE_BASE = "TC-Generator";
-const SHELL_API = 1;   // уровень возможностей оболочки: если странице нужны новые — увеличить здесь и в <meta name="tcg-shell">
+const SHELL_API = 2;   // 2: поиск в сети (scan.js)   // уровень возможностей оболочки: если странице нужны новые — увеличить здесь и в <meta name="tcg-shell">
 const uiDir = () => path.join(app.getPath("userData"), "ui");
 function htmlInfo(txt) {
   const v = (String(txt).match(/const APP_VERSION = "([\d.]+)"/) || [])[1] || "";
@@ -66,6 +66,10 @@ ipcMain.on("tcg-udp", (e, host, port, data) => {
     });
   } catch (x) { /* сокет пересоздастся */ }
 });
+
+// ---------------- Поиск в сети: Resolume и устройства Art-Net ----------------
+let scanBusy = null;
+ipcMain.handle("tcg-scan", (e, o) => { if (!scanBusy) scanBusy = require("./scan").scan(o || {}).finally(() => { scanBusy = null; }); return scanBusy; });
 
 // ---------------- Сохранение файлов ----------------
 ipcMain.handle("tcg-save", async (e, f) => {
@@ -135,12 +139,21 @@ function selftest(dir) {
         rep.stream = { seq: an.map((p) => p.tc).join(" "), packets: an.length, first: an[0] && an[0].tc, last: an.length ? an[an.length - 1].tc : null, rising: fr.every((v, i) => !i || v >= fr[i - 1]) };
         rep.streamOk = an.length >= 25 && rep.stream.rising && fr[fr.length - 1] > fr[0];
         rep.updateKind = updateKind();
+        // поиск в сети: тестовый «Resolume» на этом компьютере должен найтись кнопкой «Найти в сети»
+        const fake = require("http").createServer((q, r) => { if (q.url === "/api/v1/product") { r.setHeader("Content-Type", "application/json"); r.end('{"name":"Arena","major":7,"minor":0,"micro":0}'); } else { r.statusCode = 404; r.end(); } });
+        const up = await new Promise((r) => { fake.once("error", () => r(false)); fake.listen(8080, "127.0.0.1", () => r(true)); });
+        if (up) {
+          const sr = await js("window.TCG_NATIVE.scan({artMs:800})");
+          rep.scan = { found: (sr.found || []).map((x) => x.kind + " " + x.ip + " " + x.name), nets: sr.nets, artErr: sr.artErr };
+          rep.scanOk = (sr.found || []).some((x) => x.kind === "resolume" && x.ip === "127.0.0.1");
+          fake.close();
+        } else rep.scan = "порт 8080 занят — проверка пропущена";
         const L = rep.ltc || {};
         rep.ltcOk = ["24", "25", "30"].every((k) => L[k] && L[k].first === "01:02:03:05" && L[k].count > 40) && L["29.97df"] && L["29.97df"].first === "01:02:03;05";
         rep.artnetOk = rep.received.some((p) => p.artnet && p.op === 0x9700 && p.tc === "1:2:3:4" && p.type === 1);
         rep.oscOk = rep.received.some((p) => p.osc === "/timecode" && p.str.includes("01:02:03:04"));
         rep.styleOk = !/rgba\(0, 0, 0, 0\)|transparent/.test(String(rep.background));   // цвета должны работать и в старом Electron (Mojave)
-        rep.ok = rep.native === true && rep.ltcOk && rep.artnetOk && rep.oscOk && rep.styleOk && rep.streamOk;
+        rep.ok = rep.native === true && rep.ltcOk && rep.artnetOk && rep.oscOk && rep.styleOk && rep.streamOk && rep.scanOk !== false;
       } catch (e) { rep.error = String(e && e.stack || e); }
       try { rx.close(); } catch (x) { /* закрыт */ }
       done();

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="tcg-shell" content="1">
+<meta name="tcg-shell" content="2">
 <title>Генератор таймкода</title>
 <meta name="claude:search" content="Генератор таймкода SMPTE для шоу и видео: LTC звуком, MIDI Time Code, Art-Net Timecode и OSC. Большое табло таймкода, транспорт, локейт, луп, обратный отсчёт, время суток, метки и пресеты. Тёмная пультовая панель в стиле видеорежиссёрского софта, экспорт LTC в WAV.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -202,9 +202,21 @@ label.f>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sw input:focus-visible+i{outline:2px solid var(--ac);outline-offset:2px}
 .warn{font-size:13px;color:var(--air);margin-top:8px}
 .out.off .ob{opacity:.55}
+.scan{margin-bottom:12px}
+#scList{display:grid;gap:6px;margin-top:8px}
+.scr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--ln);border-radius:9px;background:var(--bg)}
+.scr b{font-size:15px}.scr .s{color:var(--dim);font-family:"JetBrains Mono",monospace}
+.scr .k{font:600 11px Inter,sans-serif;padding:2px 7px;border-radius:5px;margin-right:6px;vertical-align:2px;background:var(--acs);color:var(--ac)}
+.scr .k.rs{background:#2a1f3d;color:#c4a3ff}
+.scr .ac{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.scr .ac .b{min-height:36px;padding:0 10px;font-size:13px}
+.scr .b.done{background:var(--acs);border-color:var(--ac)}
 </style>
   <section class="pn">
     <h2>Выходы</h2>
+    <div class="scan">
+      <div class="row" style="margin:0 0 4px"><button class="b on" id="scGo" type="button">Найти в сети</button><span class="s dim" id="scMsg" style="align-self:center">Resolume и устройства Art-Net — адрес встанет сам, повторный клик убирает</span></div>
+      <div id="scList"></div>
+    </div>
     <div class="out" id="oLtc">
       <div class="oh"><span class="sw"><input type="checkbox" id="ltcOn" aria-label="LTC включён"><i></i></span><b>LTC</b><span class="s">звук, SMPTE 12M</span><span class="lamp" id="lLtc"></span></div>
       <div class="ob grid3">
@@ -397,7 +409,7 @@ class Gen{
 <script>
 {
 const $=i=>document.getElementById(i);
-const APP_VERSION = "1.0.9";
+const APP_VERSION = "1.1.0";
 const APP_REPO="slavahoh1976-ops/tc-sync",FILE_BASE="TC-Generator",TAG_PREFIX="gen-v";
 const NATIVE=!!window.TCG_NATIVE;
 const WK=`\nclass P extends AudioWorkletProcessor{constructor(){super();this.g=new Gen(sampleRate,(q,t)=>this.port.postMessage([q,t]));this.port.onmessage=e=>this.g.set(e.data)}process(i,o){const c=o[0];if(c&&c[0])this.g.render(c[0],c[1],c[0].length,currentTime);return true}}\nregisterProcessor('ltc-gen',P);`;
@@ -739,6 +751,32 @@ $('pExp').onclick=async()=>{const j=JSON.stringify({app:'vl-tc-generator',v:1,pr
   if(await saveFile('tc-presets.json',new Blob([j],{type:'application/json'})))log('Пресеты сохранены в файл');
   else try{await navigator.clipboard.writeText(j);log('Пресеты скопированы в буфер')}catch(e){}};
 $('pImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());const arr=(d.presets||[]).filter(p=>p&&p.n&&isObj(p.cfg));userP=userP.concat(arr);ls.set('vltc.presets',userP);renderPresets();log('Импортировано пресетов: '+arr.length)}catch(err){log('Файл пресетов не читается')}e.target.value=''};
+
+/* ---------- поиск в сети: Resolume и устройства Art-Net ---------- */
+let scFound=[];
+function addTarget(kind,ip,port){const k=kind==='an'?'an':'osc',id=kind==='an'?'anIp':'oscIp',dp=kind==='an'?(+cfg.an.port||6454):(+cfg.osc.port||8000);
+  const str=port&&port!==dp?ip+':'+port:ip;const L=targets(cfg[k].ip,dp);
+  const cur=String(cfg[k].ip||'').trim(),hit=L.find(t=>t.h===ip&&t.p===(port||dp));
+  if(hit){cfg[k].ip=L.filter(t=>t!==hit).map(t=>t.p===dp?t.h:t.h+':'+t.p).join(', ');$(id).value=cfg[k].ip;activeP=null;renderPresets();applyCfg();log((k==='an'?'Art-Net':'OSC')+': убран '+str);return}
+  cfg[k].ip=(!cur||cur===DEF[k].ip)?str:cur+', '+str;$(id).value=cfg[k].ip;   // адрес по умолчанию заменяем найденным
+  if(!cfg[k].on){cfg[k].on=true;$(k==='an'?'anOn':'oscOn').checked=true}
+  activeP=null;renderPresets();applyCfg();log((k==='an'?'Art-Net':'OSC')+': '+cfg[k].ip)}
+function renderScan(){const has=(k,ip,p)=>targets(cfg[k].ip,k==='an'?(+cfg.an.port||6454):(+cfg.osc.port||8000)).some(t=>t.h===ip&&(!p||t.p===p));
+  $('scList').innerHTML=scFound.map((x,i)=>{const rs=x.kind==='resolume';
+    return`<div class="scr"><div><span class="k${rs?' rs':''}">${rs?'Resolume':'Art-Net'}</span><b>${esc(x.name)}</b>${x.self?' <span class="s">(этот компьютер)</span>':''}<div class="s">${esc(x.ip)}</div></div><div class="ac">`+
+      `<button class="b${has('an',x.ip)?' done':''}" type="button" data-sa="${i}">${has('an',x.ip)?'✓ ':'+ '}Art-Net</button>`+
+      `<button class="b${has('osc',x.ip,rs?7000:0)?' done':''}" type="button" data-so="${i}" title="${rs?'OSC-вход Resolume, порт 7000':'OSC на этот адрес'}">${has('osc',x.ip,rs?7000:0)?'✓ ':'+ '}OSC${rs?' :7000':''}</button></div></div>`}).join('')}
+$('scList').addEventListener('click',e=>{const a=e.target.closest('[data-sa]'),o=e.target.closest('[data-so]');
+  if(a){const x=scFound[+a.dataset.sa];addTarget('an',x.ip,6454);renderScan()}
+  if(o){const x=scFound[+o.dataset.so];addTarget('osc',x.ip,x.kind==='resolume'?7000:0);renderScan()}});
+$('scGo').onclick=async()=>{const N=window.TCG_NATIVE;
+  if(!N||!N.scan){$('scMsg').textContent=N?'Нужна новая версия программы — нажмите кнопку версии в шапке':'Поиск работает в программе для Windows и Mac';return}
+  const b=$('scGo');b.disabled=true;b.textContent='Ищу…';$('scMsg').textContent='Опрашиваю сеть — пара секунд';
+  try{const r=await N.scan({});scFound=(r.found||[]).sort((x,y)=>(x.kind>y.kind?-1:1)||(x.ip<y.ip?-1:1));renderScan();
+    $('scMsg').textContent=scFound.length?'Найдено: '+scFound.length+' · нажмите «+», чтобы добавить адрес':'Ничего не найдено в '+(r.nets||[]).join(', ')+(r.artErr?' · Art-Net: '+r.artErr:'')+' — у Resolume включите Webserver (Настройки → Webserver)';
+    log('Поиск в сети: найдено '+scFound.length)}
+  catch(e){$('scMsg').textContent='Поиск не удался: '+(e.message||e)}
+  b.disabled=false;b.textContent='Найти в сети'};
 
 /* ---------- файлы ---------- */
 async function saveFile(name,blob){

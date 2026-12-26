@@ -20,13 +20,39 @@
     "appId": "io.github.slavahoh1976-ops.tc-generator",
     "productName": "TC Generator",
     "copyright": "© 2026 VIDEO LAND",
-    "electronLanguages": ["ru", "en-US"],
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "preload.js", "web/**", "build/icon.png", "package.json"],
+    "electronLanguages": [
+      "ru",
+      "en-US"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "scan.js",
+      "web/**",
+      "build/icon.png",
+      "package.json"
+    ],
     "win": {
       "icon": "build/icon.ico",
       "executableName": "TC-Generator",
-      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }]
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,
@@ -37,7 +63,9 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Генератор таймкода",
       "uninstallDisplayName": "Генератор таймкода",
-      "installerLanguages": ["ru_RU"],
+      "installerLanguages": [
+        "ru_RU"
+      ],
       "language": "1049",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
@@ -45,17 +73,28 @@
       "deleteAppDataOnUninstall": false,
       "artifactName": "TC-Generator-Setup-${version}.exe"
     },
-    "portable": { "artifactName": "TC-Generator-Portable-${version}.exe" },
+    "portable": {
+      "artifactName": "TC-Generator-Portable-${version}.exe"
+    },
     "mac": {
       "icon": "build/icon.icns",
       "category": "public.app-category.video",
       "minimumSystemVersion": "10.14",
-      "target": [{ "target": "dir", "arch": ["universal"] }],
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
       "identity": null,
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
       "darkModeSupport": true,
-      "extendInfo": { "NSHighResolutionCapable": true }
+      "extendInfo": {
+        "NSHighResolutionCapable": true
+      }
     }
   }
 }
