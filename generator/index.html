@@ -207,7 +207,7 @@ label.f>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .scr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--ln);border-radius:9px;background:var(--bg)}
 .scr b{font-size:15px}.scr .s{color:var(--dim);font-family:"JetBrains Mono",monospace}
 .scr .k{font:600 11px Inter,sans-serif;padding:2px 7px;border-radius:5px;margin-right:6px;vertical-align:2px;background:var(--acs);color:var(--ac)}
-.scr .k.rs{background:#2a1f3d;color:#c4a3ff}
+.scr .k.rs{background:#2a1f3d;color:#c4a3ff}.scr .k.ms{background:#0f3324;color:#4ade80}
 .scr .ac{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.scr .ac .b{min-height:36px;padding:0 10px;font-size:13px}
 .scr .b.done{background:var(--acs);border-color:var(--ac)}
 </style>
@@ -409,7 +409,7 @@ class Gen{
 <script>
 {
 const $=i=>document.getElementById(i);
-const APP_VERSION = "1.1.1";
+const APP_VERSION = "1.1.2";
 const APP_REPO="slavahoh1976-ops/tc-sync",FILE_BASE="TC-Generator",TAG_PREFIX="gen-v";
 const NATIVE=!!window.TCG_NATIVE;
 const WK=`\nclass P extends AudioWorkletProcessor{constructor(){super();this.g=new Gen(sampleRate,(q,t)=>this.port.postMessage([q,t]));this.port.onmessage=e=>this.g.set(e.data)}process(i,o){const c=o[0];if(c&&c[0])this.g.render(c[0],c[1],c[0].length,currentTime);return true}}\nregisterProcessor('ltc-gen',P);`;
@@ -763,8 +763,8 @@ function addTarget(kind,ip,port){const k=kind==='an'?'an':'osc',id=kind==='an'?'
   if(!cfg[k].on){cfg[k].on=true;$(k==='an'?'anOn':'oscOn').checked=true}
   activeP=null;renderPresets();applyCfg();log((k==='an'?'Art-Net':'OSC')+': '+cfg[k].ip)}
 function renderScan(){const has=(k,ip,p)=>targets(cfg[k].ip,k==='an'?(+cfg.an.port||6454):(+cfg.osc.port||8000)).some(t=>t.h===ip&&(!p||t.p===p));
-  $('scList').innerHTML=scFound.map((x,i)=>{const rs=x.kind==='resolume';
-    return`<div class="scr"><div><span class="k${rs?' rs':''}">${rs?'Resolume':'Art-Net'}</span><b>${esc(x.name)}</b>${x.self?' <span class="s">(этот компьютер)</span>':''}<div class="s">${esc(x.ip)}</div></div><div class="ac">`+
+  $('scList').innerHTML=scFound.map((x,i)=>{const rs=x.kind==='resolume',ms=x.kind==='ms';
+    return`<div class="scr"><div><span class="k${rs?' rs':ms?' ms':''}">${rs?'Resolume':ms?'Медиасервер':'Art-Net'}</span><b>${esc(x.name)}</b>${x.self?' <span class="s">(этот компьютер)</span>':''}<div class="s">${esc(x.ip)}</div></div><div class="ac">`+
       `<button class="b${has('an',x.ip)?' done':''}" type="button" data-sa="${i}">${has('an',x.ip)?'✓ ':'+ '}Art-Net</button>`+
       `<button class="b${has('osc',x.ip,rs?7000:0)?' done':''}" type="button" data-so="${i}" title="${rs?'OSC-вход Resolume, порт 7000':'OSC на этот адрес'}">${has('osc',x.ip,rs?7000:0)?'✓ ':'+ '}OSC${rs?' :7000':''}</button></div></div>`}).join('')}
 $('scList').addEventListener('click',e=>{const a=e.target.closest('[data-sa]'),o=e.target.closest('[data-so]');
@@ -773,7 +773,7 @@ $('scList').addEventListener('click',e=>{const a=e.target.closest('[data-sa]'),o
 $('scGo').onclick=async()=>{const N=window.TCG_NATIVE;
   if(!N||!N.scan){$('scMsg').textContent=N?'Нужна новая версия программы — нажмите кнопку версии в шапке':'Поиск работает в программе для Windows и Mac';return}
   const b=$('scGo');b.disabled=true;b.textContent='Ищу…';$('scMsg').textContent='Опрашиваю сеть — пара секунд';
-  try{const r=await N.scan({});scFound=(r.found||[]).sort((x,y)=>(x.kind>y.kind?-1:1)||(x.ip<y.ip?-1:1));renderScan();
+  try{const r=await N.scan({});scFound=(r.found||[]).map(x=>{const m=/^VIDEO LAND Mediaserver(?: - (.+))?$/.exec(x.name||'');return m?Object.assign({},x,{kind:'ms',name:'Медиасервер VIDEO LAND'+(m[1]?' — '+m[1]:'')}):x}).sort((x,y)=>(x.kind==='ms'?-1:y.kind==='ms'?1:0)||(x.kind>y.kind?-1:1)||(x.ip<y.ip?-1:1));renderScan();
     $('scMsg').textContent=scFound.length?'Найдено: '+scFound.length+' · нажмите «+», чтобы добавить адрес':'Ничего не найдено в '+(r.nets||[]).join(', ')+(r.artErr?' · Art-Net: '+r.artErr:'')+' — у Resolume включите Webserver (Настройки → Webserver)';
     log('Поиск в сети: найдено '+scFound.length)}
   catch(e){$('scMsg').textContent='Поиск не удался: '+(e.message||e)}
