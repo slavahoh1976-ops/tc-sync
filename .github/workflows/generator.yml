@@ -12,6 +12,7 @@ on:
     branches: [main]
     paths:
       - "generator/**"
+      - "!generator/download/**"
       - ".github/workflows/generator.yml"
 
 permissions:
