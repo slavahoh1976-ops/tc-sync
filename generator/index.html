@@ -75,14 +75,9 @@ main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;
 .jog{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 .jog .b{min-width:56px;padding:0 10px}
 .loc{display:flex;gap:8px;max-width:420px;margin:14px auto 0}
-.sp{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;margin-top:16px}
-.sp .lb{font-size:13px;color:var(--dim);margin-right:4px}
-.sp .spc{display:inline-flex;align-items:center}
-.sp .chip{font-family:"JetBrains Mono",monospace;font-size:14px;min-height:38px}
-.sp .spc .chip.x{border-radius:18px 0 0 18px}
-.sp .spx{min-height:38px;width:30px;border:1px solid var(--ln);border-left:0;border-radius:0 18px 18px 0;background:var(--pn2);cursor:pointer;color:var(--dim);font-size:16px}
-.sp .spx:hover{color:var(--air)}
-.sp button:disabled{opacity:.4;cursor:default}
+.sp{display:flex;justify-content:center;margin-top:16px}
+.stopen{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
+.stopen b{font-size:17px;color:var(--ac)}.stopen svg{width:12px;height:12px}
 .loc input{text-align:center;font-family:"JetBrains Mono",monospace}
 </style>
 <main>
@@ -109,7 +104,7 @@ main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;
       <button class="b" data-j="-1800">−1 мин</button><button class="b" data-j="-250">−10 с</button><button class="b" data-j="-25">−1 с</button><button class="b" data-j="-1">−1 к</button>
       <button class="b" data-j="1">+1 к</button><button class="b" data-j="25">+1 с</button><button class="b" data-j="250">+10 с</button><button class="b" data-j="1800">+1 мин</button>
     </div>
-    <div class="sp" id="startPre" aria-label="Старт отсчёта"></div>
+    <div class="sp"><button class="b stopen" id="stOpen" type="button" title="Список точек старта (S)">Старт отсчёта <b id="stCur" class="mono"></b><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button></div>
     <form class="loc" id="locF"><input id="locIn" inputmode="numeric" placeholder="Перейти: 01:00:00:00" aria-label="Перейти на таймкод"><button class="b">Перейти</button></form>
   </section>
 
@@ -274,7 +269,7 @@ kbd{font:12px "JetBrains Mono",monospace;border:1px solid var(--ln);border-radiu
       <li id="brHelp"><b>Art-Net и OSC</b> — положить <code>tc-bridge.js</code> рядом с этим файлом, запустить <code>node tc-bridge.js</code> и открыть <code>http://127.0.0.1:8765</code>. Мост подключится сам.</li>
     </ol>
     <div class="row"><button class="b" id="brCopy">Скопировать код моста</button><span class="s dim" id="brCopyMsg" style="align-self:center"></span></div>
-    <p class="s dim" style="margin:12px 0 0"><kbd>Пробел</kbd> пуск/пауза · <kbd>Esc</kbd> стоп · <kbd>Home</kbd> в начало · <kbd>←</kbd><kbd>→</kbd> ±1 кадр (<kbd>Shift</kbd> ±1 с, <kbd>Alt</kbd> ±10 с) · <kbd>↑</kbd><kbd>↓</kbd> ±1 мин · <kbd>L</kbd> луп · <kbd>R</kbd> направление · <kbd>G</kbd> перейти · <kbd>M</kbd> метка</p>
+    <p class="s dim" style="margin:12px 0 0"><kbd>Пробел</kbd> пуск/пауза · <kbd>Esc</kbd> стоп · <kbd>Home</kbd> в начало · <kbd>←</kbd><kbd>→</kbd> ±1 кадр (<kbd>Shift</kbd> ±1 с, <kbd>Alt</kbd> ±10 с) · <kbd>↑</kbd><kbd>↓</kbd> ±1 мин · <kbd>L</kbd> луп · <kbd>R</kbd> направление · <kbd>G</kbd> перейти · <kbd>M</kbd> метка · <kbd>S</kbd> старт отсчёта</p>
   </section>
 </div>
 </main>
@@ -286,6 +281,32 @@ kbd{font:12px "JetBrains Mono",monospace;border:1px solid var(--ln);border-radiu
 #modal h3{margin:0 0 8px;font-size:18px}#modal p{margin:0 0 16px;white-space:pre-line;color:var(--dim)}
 #modal .row{justify-content:flex-end}
 </style>
+<style>
+#stWin{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;z-index:40;padding:16px}
+#stWin.on{display:grid}
+#stWin .box{background:var(--pn);border:1px solid var(--ln);border-radius:12px;width:100%;max-width:560px;max-height:min(720px,92vh);display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#stWin .wh{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--ln)}
+#stWin .wh h3{margin:0;font-size:18px}#stWin .wh .b{margin-left:auto;padding:0;width:40px}
+.stl{overflow:auto;padding:8px}.stl:focus{outline:none}
+.str{display:grid;grid-template-columns:150px minmax(0,1fr) 40px;gap:8px;align-items:center;padding:6px 8px;border-radius:9px;cursor:pointer}
+.str:hover{background:var(--pn2)}.str.sel{outline:2px solid var(--ac);outline-offset:-2px}
+.str.on{background:var(--acs)}
+.str .tc{font:700 18px "JetBrains Mono",monospace;font-variant-numeric:tabular-nums}
+.str.on .tc{color:var(--ac)}
+.str input{height:38px}
+.str .x{padding:0;min-width:40px}
+.sta{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:8px;padding:12px 16px;border-top:1px solid var(--ln)}
+.sta input{font-family:"JetBrains Mono",monospace}.sta input+input{font-family:inherit}
+.stf{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 16px 16px;font-size:13px;color:var(--dim)}
+.stf .b{margin-left:auto}
+@media(max-width:520px){.str{grid-template-columns:120px minmax(0,1fr) 40px}.str .tc{font-size:15px}.sta{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.sta .b{grid-column:1/-1}}
+</style>
+<div id="stWin" role="dialog" aria-modal="true" aria-labelledby="stT"><div class="box">
+  <div class="wh"><h3 id="stT">Старт отсчёта</h3><button class="b" id="stClose" type="button" aria-label="Закрыть">×</button></div>
+  <div class="stl" id="stList" tabindex="-1" role="listbox" aria-label="Точки старта"></div>
+  <form class="sta" id="stAddF"><input id="stNewTc" inputmode="numeric" placeholder="01:00:00:00" aria-label="Таймкод новой точки"><input id="stNewN" placeholder="Название (необязательно)" aria-label="Название новой точки"><button class="b">Добавить</button></form>
+  <div class="stf"><span>Клик или Enter — выбрать и перейти · ↑↓ — по списку · Esc — закрыть</span><button class="b" id="stCurAdd" type="button">+ текущий таймкод</button></div>
+</div></div>
 <div id="modal" role="dialog" aria-modal="true"><div class="box"><h3 id="mT"></h3><p id="mX"></p><div class="row" id="mB"></div></div></div>
 <textarea id="bridgeSrc" hidden>// tc-bridge.js — мост для «Генератора таймкода» (VIDEO LAND)
 // Запуск: node tc-bridge.js [порт]   затем открыть http://127.0.0.1:8765
@@ -375,7 +396,7 @@ class Gen{
 <script>
 {
 const $=i=>document.getElementById(i);
-const APP_VERSION = "1.0.1";
+const APP_VERSION = "1.0.2";
 const APP_REPO="slavahoh1976-ops/tc-sync",FILE_BASE="TC-Generator",TAG_PREFIX="gen-v";
 const NATIVE=!!window.TCG_NATIVE;
 const WK=`\nclass P extends AudioWorkletProcessor{constructor(){super();this.g=new Gen(sampleRate,(q,t)=>this.port.postMessage([q,t]));this.port.onmessage=e=>this.g.set(e.data)}process(i,o){const c=o[0];if(c&&c[0])this.g.render(c[0],c[1],c[0].length,currentTime);return true}}\nregisterProcessor('ltc-gen',P);`;
@@ -595,19 +616,33 @@ $('cueAdd').onclick=addCue;
 $('cueStart').onclick=()=>{cfg.start=fr2tc(Math.floor(curP()));$('startTc').value=cfg.start;applyCfg()};
 $('cueEnd').onclick=()=>{cfg.end=fr2tc(Math.floor(curP()));$('endTc').value=cfg.end;applyCfg()};
 
-/* ---------- пресеты старта отсчёта (на главном экране) ---------- */
-const START_DEF=['00:00:00:00','01:00:00:00','10:00:00:00'];
-let starts=(ls.get('vltc.starts')||START_DEF.slice()).filter(s=>typeof s==='string');
+/* ---------- точки старта отсчёта: кнопка на главном экране + окно со списком ---------- */
+const START_DEF=[{tc:'00:00:00:00',n:''},{tc:'01:00:00:00',n:''},{tc:'10:00:00:00',n:''}];
 const stKey=s=>String(s).replace(';',':');
-function renderStarts(){const cur=stKey(cfg.start),tod=cfg.mode==='tod';
-  $('startPre').innerHTML='<span class="lb">Старт отсчёта</span>'+starts.map((s,i)=>{const own=!START_DEF.includes(s);
-    return`<span class="spc"><button class="chip${own?' x':''}${stKey(s)===cur?' on':''}" data-st="${i}"${tod?' disabled':''}>${esc(s)}</button>${own?`<button class="spx" data-sx="${i}" aria-label="Убрать ${esc(s)}"${tod?' disabled':''}>×</button>`:''}</span>`}).join('')+
-    `<button class="chip u" data-sadd="1" title="Добавить текущий таймкод как точку старта"${tod?' disabled':''}>+ текущий</button>`}
-$('startPre').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
-  if(b.dataset.st!==undefined){const f=parseTC(starts[+b.dataset.st]);if(f===null){log('Таймкод '+starts[+b.dataset.st]+' не подходит для '+RATES[cfg.fps].lb+' fps');return}
-    cfg.start=fr2tc(f);$('startTc').value=cfg.start;activeP=null;renderPresets();applyCfg();locate(startF);log('Старт отсчёта: '+cfg.start)}
-  else if(b.dataset.sx!==undefined){starts.splice(+b.dataset.sx,1);ls.set('vltc.starts',starts);renderStarts()}
-  else if(b.dataset.sadd){const s=fr2tc(Math.floor(curP())).replace(';',':');if(!starts.some(x=>stKey(x)===s)){starts.push(s);starts.sort();ls.set('vltc.starts',starts)}renderStarts()}});
+let starts=(ls.get('vltc.starts')||START_DEF).map(x=>typeof x==='string'?{tc:x,n:''}:x).filter(x=>x&&typeof x.tc==='string');
+let stSel=0;
+const stSave=()=>{starts.sort((a,b)=>stKey(a.tc)<stKey(b.tc)?-1:1);ls.set('vltc.starts',starts)};
+const stOpenNow=()=>$('stWin').classList.contains('on');
+function renderStarts(){$('stCur').textContent=cfg.start;$('stOpen').disabled=cfg.mode==='tod';if(stOpenNow())renderStList()}
+function renderStList(){const cur=stKey(cfg.start);
+  $('stList').innerHTML=starts.length?starts.map((x,i)=>`<div class="str${stKey(x.tc)===cur?' on':''}${i===stSel?' sel':''}" role="option" aria-selected="${stKey(x.tc)===cur}" data-i="${i}"><span class="tc">${esc(x.tc)}</span><input data-n="${i}" value="${esc(x.n||'')}" placeholder="Название" aria-label="Название точки ${esc(x.tc)}"><button class="b x" data-del="${i}" type="button" aria-label="Удалить ${esc(x.tc)}">×</button></div>`).join(''):'<p class="s dim" style="margin:12px">Список пуст — добавьте точку ниже</p>'}
+function stPick(i){const x=starts[i];if(!x)return;const f=parseTC(x.tc);if(f===null){log('Таймкод '+x.tc+' не подходит для '+RATES[cfg.fps].lb+' fps');return}
+  cfg.start=fr2tc(f);$('startTc').value=cfg.start;activeP=null;renderPresets();applyCfg();locate(startF);log('Старт отсчёта: '+cfg.start+(x.n?' — '+x.n:''));stClose()}
+function stAdd(tcStr,n){const f=parseTC(tcStr);if(f===null){log('Неверный таймкод: '+tcStr);return false}const tc=fr2tc(f).replace(';',':');
+  const ex=starts.find(x=>stKey(x.tc)===tc);if(ex){if(n)ex.n=n}else starts.push({tc,n:n||''});stSave();stSel=starts.findIndex(x=>stKey(x.tc)===tc);renderStList();return true}
+function stOpen(){if(cfg.mode==='tod')return;stSel=Math.max(0,starts.findIndex(x=>stKey(x.tc)===stKey(cfg.start)));renderStList();$('stWin').classList.add('on');$('stList').focus?.();setTimeout(()=>$('stList').querySelector('.sel')?.scrollIntoView({block:'nearest'}),0)}
+function stClose(){$('stWin').classList.remove('on');$('stOpen').focus()}
+$('stOpen').onclick=stOpen;$('stClose').onclick=stClose;
+$('stWin').addEventListener('click',e=>{if(e.target===$('stWin'))return stClose();const d=e.target.closest('[data-del]');if(d){starts.splice(+d.dataset.del,1);stSave();stSel=Math.min(stSel,starts.length-1);renderStList();return}
+  if(e.target.closest('input'))return;const r=e.target.closest('.str');if(r)stPick(+r.dataset.i)});
+$('stList').addEventListener('input',e=>{const i=e.target.dataset.n;if(i!==undefined){starts[+i].n=e.target.value;ls.set('vltc.starts',starts)}});
+$('stAddF').onsubmit=e=>{e.preventDefault();if(stAdd($('stNewTc').value,$('stNewN').value.trim())){$('stNewTc').value='';$('stNewN').value=''}};
+$('stCurAdd').onclick=()=>stAdd(fr2tc(Math.floor(curP())),'');
+$('stWin').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();stClose();return}
+  if(/INPUT/.test(e.target.tagName))return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();stSel=Math.max(0,Math.min(starts.length-1,stSel+(e.key==='ArrowDown'?1:-1)));renderStList();$('stList').querySelector('.sel')?.scrollIntoView({block:'nearest'})}
+  else if(e.key==='Enter'){e.preventDefault();stPick(stSel)}
+  e.stopPropagation()});
 
 /* ---------- привязка полей ---------- */
 $('fps').innerHTML=Object.entries(RATES).map(([k,r])=>`<option value="${k}">${r.lb} fps${r.t<0?' — только OSC':''}</option>`).join('');
@@ -641,13 +676,13 @@ $('bLoop').onclick=()=>{if(S.end==='cont'&&!cfg.end){log('Для лупа зад
 document.querySelectorAll('.jog .b').forEach(b=>b.onclick=()=>nudge(+b.dataset.f));
 $('locF').onsubmit=e=>{e.preventDefault();const f=parseTC($('locIn').value);if(f===null){log('Неверный таймкод: '+$('locIn').value);return}locate(f);$('locIn').value='';$('locIn').blur()};
 $('prog').onclick=e=>{if(S.hi<=S.lo)return;const r=$('prog').getBoundingClientRect();locate(S.lo+(e.clientX-r.left)/r.width*(S.hi-S.lo))};
-addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey)return;const k=e.key;let h=true;
+addEventListener('keydown',e=>{if(stOpenNow()||$('modal').classList.contains('on')||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey)return;const k=e.key;let h=true;
   if(k===' ')toggle();else if(k==='Escape')stop();else if(k==='Home')locate(startF);
   else if(k==='ArrowLeft'||k==='ArrowRight'){const s=k==='ArrowLeft'?-1:1;nudge(s*(e.altKey?S.N*10:e.shiftKey?S.N:1))}
   else if(k==='ArrowUp'||k==='ArrowDown')nudge((k==='ArrowUp'?1:-1)*S.N*60);
   else if(k==='l'||k==='L'||k==='д'||k==='Д')$('bLoop').click();else if(k==='r'||k==='R'||k==='к'||k==='К')$('bRev').click();
   else if(k==='m'||k==='M'||k==='ь'||k==='Ь')addCue();else if(k==='g'||k==='G'||k==='п'||k==='П')$('locIn').focus();
-  else if(/^[1-9]$/.test(k))goCue(+k-1);else h=false;if(h)e.preventDefault()});
+  else if(k==='s'||k==='S'||k==='ы'||k==='Ы')stOpen();else if(/^[1-9]$/.test(k))goCue(+k-1);else h=false;if(h)e.preventDefault()});
 
 /* ---------- пресеты ---------- */
 function renderPresets(){$('presets').innerHTML=BUILTIN.map((p,i)=>`<button class="chip${activeP==='b'+i?' on':''}" data-p="b${i}">${esc(p.n)}</button>`).join('')+userP.map((p,i)=>`<button class="chip u${activeP==='u'+i?' on':''}" data-p="u${i}">${esc(p.n)}</button>`).join('');
