@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="tc-shell" content="1"><!-- какая оболочка нужна этой странице (см. desktop/electron/main.js, SHELL_API) -->
+<meta name="tc-shell" content="2"><!-- какая оболочка нужна этой странице (см. desktop/electron/main.js, SHELL_API) -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Resolume TC Sync PRO</title>
 <meta name="claude:search" content="Тёмный пульт для синхронизации Resolume по таймкоду LTC и по часам ПК. Трек-лист пресетов с OSC-командами для нескольких серверов, отсчёт до следующего пресета, GO и BLACKOUT. Похоже на show control / cue list для видеосерверов.">
@@ -420,6 +420,45 @@
   .src .tc-status{font-size:calc(12.5 * var(--k)); text-transform:none; letter-spacing:0;}
   .src .vu{height:calc(22 * var(--k));} .src .vu-label{line-height:calc(22 * var(--k)); font-size:calc(12 * var(--k));}
 
+  /* выход таймкода */
+  .tco-btn{flex:none; display:inline-flex; align-items:center; gap:calc(5 * var(--k)); height:calc(24 * var(--k)); padding:0 calc(7 * var(--k)); font-size:calc(12 * var(--k)); letter-spacing:.04em;}
+  .tco-btn i{font-style:normal; padding:0 calc(4 * var(--k)); border-radius:calc(3 * var(--k)); background:#2a2a2a; color:#6d6d6d; font-size:calc(10.5 * var(--k)); line-height:calc(15 * var(--k));}
+  .tco-btn i.on{background:#183a22; color:#7fd99a;}
+  .tco-btn i.live{background:var(--green); color:#062b0d;}
+  @media (max-width:1500px){ .tco-btn .ic{display:none;} }
+  @media (max-width:1700px){ .tco-btn{padding:0 calc(6 * var(--k)); gap:calc(4 * var(--k));} .tco-btn i{font-size:0; width:calc(9 * var(--k)); height:calc(9 * var(--k)); padding:0; border-radius:50%; line-height:0;} }
+  #tcOutModal .osc-modal{width:calc(760 * var(--k));}
+  .tco-card{background:#181818; border:1px solid #000; border-radius:calc(5 * var(--k)); padding:calc(12 * var(--k)) calc(14 * var(--k)); margin-bottom:calc(12 * var(--k));}
+  .tco-card.off .tco-body{opacity:.45;}
+  .tco-head{display:flex; align-items:center; gap:calc(10 * var(--k)); margin-bottom:calc(10 * var(--k)); font-size:calc(16 * var(--k)); font-weight:800; color:#fff;}
+  .tco-head .sub{font-size:calc(13 * var(--k)); font-weight:600; color:var(--muted);}
+  .tco-head .st{margin-left:auto; font:700 calc(13 * var(--k)) Consolas,monospace; color:var(--muted);}
+  .tco-head .st.live{color:var(--green);}
+  .tco-sw{position:relative; width:calc(44 * var(--k)); height:calc(24 * var(--k)); flex:none; cursor:pointer;}
+  .tco-sw input{position:absolute; opacity:0; inset:0; margin:0; cursor:pointer;}
+  .tco-sw b{position:absolute; inset:0; border-radius:calc(12 * var(--k)); background:#3a3a3a; transition:background .15s;}
+  .tco-sw b::after{content:""; position:absolute; top:calc(3 * var(--k)); left:calc(3 * var(--k)); width:calc(18 * var(--k)); height:calc(18 * var(--k)); border-radius:50%; background:#ddd; transition:transform .15s;}
+  .tco-sw input:checked + b{background:var(--green);}
+  .tco-sw input:checked + b::after{transform:translateX(calc(20 * var(--k)));}
+  .tco-row{display:flex; align-items:center; gap:calc(8 * var(--k)); margin-bottom:calc(8 * var(--k)); flex-wrap:wrap;}
+  .tco-row > label{min-width:calc(110 * var(--k)); font-size:calc(14 * var(--k)); color:var(--muted);}
+  .tco-row select, .tco-row input[type=text]{flex:1; min-width:calc(160 * var(--k)); height:calc(34 * var(--k));}
+  .tco-row input.port{flex:none; width:calc(80 * var(--k)); min-width:0; text-align:center;}
+  .tco-row .segmented{flex:1;} .tco-row .segmented .mode-btn{height:calc(32 * var(--k)); font-size:calc(14 * var(--k));}
+  .tco-row input[type=range]{flex:1;}
+  .tco-row .val{min-width:calc(60 * var(--k)); text-align:right; font:700 calc(14 * var(--k)) Consolas,monospace; color:var(--yellow);}
+  .tco-found{display:flex; flex-direction:column; gap:calc(4 * var(--k)); max-height:calc(220 * var(--k)); overflow-y:auto; margin-top:calc(4 * var(--k));}
+  .tco-found:empty{display:none;}
+  .tco-dev{display:flex; align-items:center; gap:calc(10 * var(--k)); padding:calc(7 * var(--k)) calc(10 * var(--k)); background:#222; border:1px solid #000; border-radius:calc(4 * var(--k)); cursor:pointer; font-size:calc(14 * var(--k));}
+  .tco-dev:hover{background:#2b2b2b;}
+  .tco-dev .k{flex:none; font-size:calc(11 * var(--k)); font-weight:800; padding:calc(2 * var(--k)) calc(6 * var(--k)); border-radius:calc(3 * var(--k)); background:#2c3f63; color:#bcd2ff;}
+  .tco-dev .k.res{background:#3a2c63; color:#d4c4ff;}
+  .tco-dev .n{flex:1; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .tco-dev .ip{font:700 calc(13 * var(--k)) Consolas,monospace; color:var(--muted);}
+  .tco-dev.sel{background:#173326; border-color:var(--green);} .tco-dev.sel .ip{color:var(--green);}
+  .tco-dev .chk{width:calc(18 * var(--k)); text-align:center; color:var(--green); font-weight:800;}
+  .tco-note{font-size:calc(13 * var(--k)); color:var(--muted); line-height:1.45;}
+  .tco-note.warn{color:var(--yellow);}
   .next-card .big{margin-top:0;}
   .cdbar{height:calc(8 * var(--k)); flex:none; background:#111; border:1px solid #000; border-radius:calc(4 * var(--k)); overflow:hidden;}
   .cdbar i{display:block; height:100%; width:0; background:linear-gradient(90deg,#b86d14,var(--yellow)); transition:width .1s linear;}
@@ -539,6 +578,8 @@
   <div class="menu-wrap">
     <button id="menuBtn" type="button">☰ Проект</button>
     <div class="menu" id="prjMenu">
+      <button id="btnTcOut" title="Отдавать внутренний таймкод на аудиовыход (LTC) и в Art-Net">📡 Выход таймкода (LTC / Art-Net)…</button>
+      <div class="sep"></div>
       <button id="btnSave" title="Сохранить проект в файл">⤓ Сохранить проект (JSON)</button>
       <button id="btnOpen" title="Открыть проект из файла">⤒ Открыть проект (JSON)</button>
       <div class="sep"></div>
@@ -572,7 +613,7 @@
         </div>
       </div>
       <div class="src">
-        <div class="src-h"><label class="radio"><input type="radio" name="src" id="rbInt" checked> Внутренний</label><div class="tc-main int" id="intTcMain">00:00:00:00</div></div>
+        <div class="src-h"><label class="radio"><input type="radio" name="src" id="rbInt" checked> Внутренний</label><button class="tco-btn" id="btnTcOut2" type="button" title="Выход таймкода: LTC на аудиовыход и Art-Net"><span class="ic">📡</span><i id="tcoLampL">LTC</i><i id="tcoLampA">ART</i></button><div class="tc-main int" id="intTcMain">00:00:00:00</div></div>
         <div class="int-btns">
           <button class="btn-accent" id="btnStart">▶ Start</button>
           <button id="btnPause">⏸ Pause</button>
@@ -884,6 +925,87 @@
 <div class="toast" id="toast"></div>
 <div class="ctx-menu" id="ctxMenu"></div>
 
+<div class="osc-modal-backdrop" id="tcOutModal">
+  <div class="osc-modal">
+    <h3><span>📡 Выход таймкода</span><span class="sub" style="font-size:calc(13 * var(--k)); color:var(--muted); font-weight:600;">внутренний таймкод → LTC и Art-Net, по отдельности или вместе</span><span class="close-x" id="tcOutClose">✕</span></h3>
+
+    <div class="tco-card" id="tcoLtcCard">
+      <div class="tco-head"><label class="tco-sw"><input type="checkbox" id="tcoLtcOn"><b></b></label>LTC <span class="sub">на аудиовыход</span><span class="st" id="tcoLtcSt">выключен</span></div>
+      <div class="tco-body">
+        <div class="tco-row"><label>Аудиовыход</label><select id="tcoDev"></select><button id="tcoDevRefresh" title="Обновить список выходов">🔄</button></div>
+        <div class="tco-row"><label>Канал</label>
+          <div class="segmented"><div class="mode-btn" data-tcoch="1">L (левый)</div><div class="mode-btn" data-tcoch="2">R (правый)</div><div class="mode-btn active" data-tcoch="3">L + R</div></div></div>
+        <div class="tco-row"><label>Уровень</label><input type="range" id="tcoDb" min="-36" max="0" step="1" value="-18"><span class="val" id="tcoDbV">−18 dB</span></div>
+      </div>
+    </div>
+
+    <div class="tco-card" id="tcoAnCard">
+      <div class="tco-head"><label class="tco-sw"><input type="checkbox" id="tcoAnOn"><b></b></label>Art-Net <span class="sub">ArtTimeCode, UDP</span><span class="st" id="tcoAnSt">выключен</span></div>
+      <div class="tco-body">
+        <div class="tco-row"><label>Куда (IP)</label><input type="text" id="tcoAnIp" spellcheck="false" placeholder="2.255.255.255 или 192.168.1.20, 192.168.1.21" title="Несколько адресов — через запятую. Широковещательный адрес (…255) — всем в сети"><input type="text" class="port" id="tcoAnPort" value="6454" title="Порт Art-Net (обычно 6454)"></div>
+        <div class="tco-row"><label></label><button class="btn-accent" id="tcoScan">🔍 Найти устройства</button><span class="tco-note" id="tcoScanSt">световые пульты, медиасерверы, Resolume — всё, что отвечает в сети</span></div>
+        <div class="tco-found" id="tcoFound"></div>
+        <div class="tco-note warn" id="tcoAnWeb" hidden>Art-Net работает только в программе для Windows / Mac — в браузере отправка по сети недоступна.</div>
+      </div>
+    </div>
+
+    <div class="tco-note">Выход работает, пока идёт <b>внутренний</b> таймкод (▶ Start); на паузе LTC молчит, а Art-Net отдаёт кадр паузы. Частота — как выбрана в шапке (24 / 25 / 29.97 / 30). Настройки сохраняются на этом компьютере.</div>
+  </div>
+</div>
+
+<script type="text/plain" id="ltcGenCore">
+/* Общее ядро: работает и на странице, и внутри AudioWorklet */
+function tcDay(S){return S.df?(S.N*600-9*S.dp)*144:S.N*86400}
+function tcFromFrames(fr,S){
+  const day=tcDay(S);fr=Math.floor(fr);fr=((fr%day)+day)%day;
+  if(S.df){const p10=S.N*600-9*S.dp,pm=S.N*60-S.dp,D=Math.floor(fr/p10),M=fr%p10;
+    fr+=9*S.dp*D+(M>=S.dp?S.dp*Math.floor((M-S.dp)/pm):0)}
+  const N=S.N;return{h:Math.floor(fr/(N*3600))%24,m:Math.floor(fr/(N*60))%60,s:Math.floor(fr/N)%60,f:fr%N}
+}
+function framesFromTC(T,S){
+  let n=((T.h*60+T.m)*60+T.s)*S.N+T.f;
+  if(S.df){const tm=T.h*60+T.m;n-=S.dp*(tm-Math.floor(tm/10))}
+  return n
+}
+function tcPos(S,t){
+  if(!S.play||t<S.at)return{p:S.af,c:false};   /* до момента пуска — стоим на месте: звуковой блок, начатый раньше нажатия, не даёт кадр «−1» */
+  let p=S.af+(t-S.at)*S.r*S.sp,c=false;
+  if(S.end!=='cont'&&S.hi>S.lo){
+    if(S.end==='loop'){const L=S.hi-S.lo;if((S.sp>0&&p>=S.hi)||(S.sp<0&&p<S.lo))p=S.lo+(((p-S.lo)%L)+L)%L}
+    else if(S.sp>0&&S.af<S.hi&&p>=S.hi){p=S.hi;c=true}
+    else if(S.sp<0&&S.af>S.lo&&p<=S.lo){p=S.lo;c=true}
+  }
+  return{p,c}
+}
+function ltcBits(T,S,ub){
+  const b=new Uint8Array(80),put=(o,v,n)=>{for(let i=0;i<n;i++)b[o+i]=(v>>i)&1};
+  put(0,T.f%10,4);put(4,ub[0],4);put(8,Math.floor(T.f/10),2);b[10]=S.df?1:0;put(12,ub[1],4);
+  put(16,T.s%10,4);put(20,ub[2],4);put(24,Math.floor(T.s/10),3);put(28,ub[3],4);
+  put(32,T.m%10,4);put(36,ub[4],4);put(40,Math.floor(T.m/10),3);put(44,ub[5],4);
+  put(48,T.h%10,4);put(52,ub[6],4);put(56,Math.floor(T.h/10),2);put(60,ub[7],4);
+  const sync=[0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,1];for(let i=0;i<16;i++)b[64+i]=sync[i];
+  let ones=0;for(let i=0;i<80;i++)ones+=b[i];
+  if(ones&1)b[S.N===25?59:27]=1; /* бит коррекции полярности: каждый кадр начинается с одного уровня */
+  return b
+}
+class Gen{
+  constructor(sr,emit){this.sr=sr;this.emit=emit;this.S={play:false,af:0,at:0,sp:1,r:25,N:25,df:false,dp:0,lo:0,hi:0,end:'cont'};
+    this.L={on:false,amp:.25,ch:3,ub:[0,0,0,0,0,0,0,0],off:0,hold:false,ok:true};this.cf=null;this.lq=null;this.y=0;this.k=1-Math.exp(-1/(sr*14e-6))}
+  set(d){if(d.S){this.S=d.S;this.lq=null}if(d.L)this.L=d.L;this.cf=null}
+  build(f){this.bits=ltcBits(tcFromFrames(f,this.S),this.S,this.L.ub);const p=new Uint16Array(81);for(let i=0;i<80;i++)p[i+1]=p[i]+this.bits[i];this.pre=p;this.cf=f}
+  render(A,B,n,t0){const S=this.S,L=this.L,dt=1/this.sr;
+    for(let i=0;i<n;i++){const t=t0+i*dt,r=tcPos(S,t),p=r.p,run=S.play&&!r.c;
+      if(run){const q=Math.floor(p*4);if(q!==this.lq){this.lq=q;this.emit(q,t)}}
+      let v=0;
+      if(L.on&&L.ok){let fp=null;
+        if(run)fp=p+L.off;else if(L.hold&&(S.play||S.af>=0)){const x=t*S.r;fp=Math.floor(p)+L.off+(x-Math.floor(x))}
+        if(fp!==null){const f=Math.floor(fp);if(f!==this.cf)this.build(f);const bp=(fp-f)*80,b=Math.min(79,bp|0),h=(bp-b)>=.5&&this.bits[b];
+          v=((this.pre[b]+b+1+(h?1:0))&1)?L.amp:-L.amp}}
+      this.y+=(v-this.y)*this.k;
+      A[i]=(L.ch&1)?this.y:0;if(B)B[i]=(L.ch&2)?this.y:0}}
+}
+</script>
+
 <div class="osc-modal-backdrop" id="askModal">
   <div class="osc-modal" style="width:460px;">
     <h3><span id="askTitle">Подтверждение</span></h3>
@@ -962,7 +1084,7 @@
 
 <script>
 const APP_NAME = "Resolume_TC_Sync_PRO";
-const APP_VERSION = "5.0.3";
+const APP_VERSION = "5.1.0";
 const APP_REPO = "slavahoh1976-ops/tc-sync";
 // Настольная версия (Windows / Mac): оболочка даёт мост TC_NATIVE — OSC по UDP, ping, поиск Resolume, сохранение, обновление
 const NATIVE = !!window.TC_NATIVE;
@@ -3104,6 +3226,193 @@ function tick(){
 
   return {now, intTc, extTcArr, extLive, extHold};
 }
+
+/* ---------- Выход таймкода: внутренний TC → LTC (аудиовыход) и Art-Net (ArtTimeCode) ----------
+   Кодировщик LTC — общее ядро с «Генератором таймкода» (#ltcGenCore), работает в AudioWorklet. */
+const TCO_KEY = "tcsync.tcout";
+const tco = {
+  cfg: { ltc:{ on:false, dev:"", ch:3, db:-18 }, an:{ on:false, ip:"2.255.255.255", port:6454 } },
+  ctx:null, node:null, sent:{ltc:false, an:0}, lastS:null, lastAnF:null, lastAnRun:null, anTimer:null, devs:[], found:[]
+};
+try{ const c = JSON.parse(localStorage.getItem(TCO_KEY) || "null"); if(c){ Object.assign(tco.cfg.ltc, c.ltc || {}); Object.assign(tco.cfg.an, c.an || {}); } }catch(e){}
+function tcoSave(){ try{ localStorage.setItem(TCO_KEY, JSON.stringify(tco.cfg)); }catch(e){} }
+const tcoCanNet = () => !!(window.TC_NATIVE && window.TC_NATIVE.udp);
+// точное положение внутреннего таймкода сейчас (кадры, с дробью)
+function intFramesNow(){ return (state.intSeconds + (state.intRunning ? Math.min(5, (performance.now() - lastTick) / 1000) : 0)) * state.fps; }
+
+/* --- LTC --- */
+async function tcoLtcStart(){
+  if(tco.ctx) return true;
+  try{
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AC({ latencyHint:"interactive" });
+    const wk = "\nclass P extends AudioWorkletProcessor{constructor(){super();this.g=new Gen(sampleRate,()=>{});this.port.onmessage=e=>this.g.set(e.data)}process(i,o){const c=o[0];if(c&&c[0])this.g.render(c[0],c[1],c[0].length,currentTime);return true}}\nregisterProcessor('tc-ltc-out',P);";
+    const url = URL.createObjectURL(new Blob([$('ltcGenCore').textContent, wk], {type:"application/javascript"}));
+    await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+    const node = new AudioWorkletNode(ctx, 'tc-ltc-out', { numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[2] });
+    node.connect(ctx.destination);
+    tco.ctx = ctx; tco.node = node; tco.lastS = null;
+    await tcoApplySink();
+    if(ctx.state !== "running") try{ await ctx.resume(); }catch(e){}
+    tcoLtcSync(true);
+    return true;
+  }catch(e){ log("Выход LTC: не удалось открыть звук — " + (e.message || e)); tco.ctx = null; return false; }
+}
+function tcoLtcStop(){
+  if(!tco.ctx) return;
+  try{ tco.node.disconnect(); }catch(e){}
+  try{ tco.ctx.close(); }catch(e){}
+  tco.ctx = null; tco.node = null; tco.lastS = null;
+}
+async function tcoApplySink(){
+  const ctx = tco.ctx; if(!ctx || !ctx.setSinkId) return;
+  try{ await ctx.setSinkId(tco.cfg.ltc.dev || ""); }
+  catch(e){ log("Выход LTC: аудиовыход недоступен (" + (e.message || e) + ") — звук идёт в выход по умолчанию"); try{ await ctx.setSinkId(""); }catch(x){} }
+}
+// передать кодировщику: с какого кадра, с какого момента звукового времени, с какой скоростью
+function tcoLtcSync(force){
+  const ctx = tco.ctx; if(!ctx || !tco.node) return;
+  const lat = (ctx.baseLatency || 0) + (ctx.outputLatency || 0);
+  const run = !!state.intRunning, fps = state.fps, N = tcBase(), at = ctx.currentTime;
+  const af = intFramesNow() + (run ? lat * fps : 0);
+  const old = tco.lastS;
+  if(!force && old && old.play === run && old.r === fps && old.N === N){
+    const proj = run ? old.af + (at - old.at) * fps : old.af;
+    if(Math.abs(proj - af) < 0.35) return;   // идём ровно — не трогаем (без лишних скачков в звуке)
+  }
+  const S = { play:run, af, at, sp:1, r:fps, N, df:false, dp:0, lo:0, hi:0, end:"cont" };
+  const L = { on:true, ok:true, amp: Math.pow(10, (tco.cfg.ltc.db || -18) / 20), ch: tco.cfg.ltc.ch | 0 || 3, ub:[0,0,0,0,0,0,0,0], off:0, hold:false };
+  tco.node.port.postMessage({ S, L });
+  tco.lastS = S;
+}
+async function tcoListDevs(){
+  const sel = $('tcoDev');
+  let list = [];
+  try{ list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audiooutput" && d.deviceId !== "default" && d.deviceId !== "communications"); }catch(e){}
+  tco.devs = list;
+  sel.innerHTML = '<option value="">Выход по умолчанию (системный)</option>' + list.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || ("Аудиовыход " + (i + 1)))}</option>`).join('');
+  sel.value = list.some(d => d.deviceId === tco.cfg.ltc.dev) ? tco.cfg.ltc.dev : "";
+  if(!window.AudioContext || !AudioContext.prototype.setSinkId) sel.disabled = true, sel.title = "Этот браузер не умеет выбирать аудиовыход — звук идёт в системный";
+}
+
+/* --- Art-Net: ArtTimeCode (OpCode 0x9700) --- */
+function artTcPacket(fr){
+  const N = tcBase(), T = framesToTc(fr, N);
+  const type = N === 24 ? 0 : N === 25 ? 1 : 3;   // 0 Film 24 · 1 EBU 25 · 3 SMPTE 30 (29.97 здесь — без пропуска кадров)
+  const b = new Uint8Array(19);
+  "Art-Net".split("").forEach((ch, i) => b[i] = ch.charCodeAt(0)); b[7] = 0;
+  b[8] = 0x00; b[9] = 0x97; b[10] = 0; b[11] = 14;   // OpTimeCode (little-endian), версия протокола 14
+  b[12] = 0; b[13] = 0;                              // Filler, Stream ID
+  b[14] = T[3]; b[15] = T[2]; b[16] = T[1]; b[17] = T[0]; b[18] = type;
+  return b;
+}
+function tcoAnTargets(){
+  return String(tco.cfg.an.ip || "").split(/[,;\s]+/).map(x => x.trim()).filter(x => /^[a-zA-Z0-9.\-]{1,253}$/.test(x));
+}
+function tcoAnTick(){
+  if(!tco.cfg.an.on || !tcoCanNet()) return;
+  const run = !!state.intRunning, f = Math.floor(intFramesNow() + 1e-6);
+  if(f === tco.lastAnF && run === tco.lastAnRun) return;
+  // на паузе — только при изменении кадра (один пакет), в работе — каждый новый кадр
+  tco.lastAnF = f; tco.lastAnRun = run;
+  const pk = artTcPacket(f), port = (+tco.cfg.an.port | 0) || 6454;
+  for(const ip of tcoAnTargets()){ window.TC_NATIVE.udp(ip, port, pk); tco.sent.an++; }
+}
+function tcoTimers(){
+  const need = (tco.cfg.an.on && tcoCanNet()) || !!tco.ctx;
+  if(need && !tco.anTimer) tco.anTimer = setInterval(() => { tcoAnTick(); tcoLtcSync(false); }, 5);
+  if(!need && tco.anTimer){ clearInterval(tco.anTimer); tco.anTimer = null; }
+}
+
+/* --- окно и индикаторы --- */
+function tcoUi(){
+  const c = tco.cfg, run = !!state.intRunning;
+  $('tcoLtcOn').checked = !!c.ltc.on; $('tcoAnOn').checked = !!c.an.on;
+  $('tcoLtcCard').classList.toggle('off', !c.ltc.on); $('tcoAnCard').classList.toggle('off', !c.an.on);
+  document.querySelectorAll('[data-tcoch]').forEach(b => b.classList.toggle('active', +b.dataset.tcoch === (c.ltc.ch | 0 || 3)));
+  $('tcoDb').value = c.ltc.db; $('tcoDbV').textContent = String(c.ltc.db).replace('-', '−') + " dB";
+  if(document.activeElement !== $('tcoAnIp')) $('tcoAnIp').value = c.an.ip;
+  if(document.activeElement !== $('tcoAnPort')) $('tcoAnPort').value = c.an.port;
+  const ltcLiveNow = c.ltc.on && !!tco.ctx && run, anLiveNow = c.an.on && tcoCanNet() && run && tcoAnTargets().length > 0;
+  const lst = $('tcoLtcSt'), ast = $('tcoAnSt');
+  lst.textContent = !c.ltc.on ? "выключен" : !tco.ctx ? "нет звука" : run ? "● идёт " + tcBase() + " fps" : "ждёт ▶ Start";
+  lst.classList.toggle('live', ltcLiveNow);
+  ast.textContent = !c.an.on ? "выключен" : !tcoCanNet() ? "только в программе" : !tcoAnTargets().length ? "укажите IP" : run ? "● идёт · " + tcoAnTargets().length + " адр." : "ждёт ▶ Start";
+  ast.classList.toggle('live', anLiveNow);
+  $('tcoAnWeb').hidden = tcoCanNet();
+  $('tcoScan').disabled = !tcoCanNet();
+  const lL = $('tcoLampL'), lA = $('tcoLampA');
+  lL.className = c.ltc.on ? (ltcLiveNow ? "live" : "on") : ""; lA.className = c.an.on ? (anLiveNow ? "live" : "on") : "";
+  $('btnTcOut2').title = "Выход таймкода — LTC: " + lst.textContent + " · Art-Net: " + ast.textContent;
+  tcoRenderFound();
+}
+async function tcoSetLtc(on){
+  tco.cfg.ltc.on = !!on; tcoSave();
+  if(on){ if(!(await tcoLtcStart())){ tco.cfg.ltc.on = false; tcoSave(); toast("Не удалось открыть аудиовыход"); } else log("Выход LTC включён" + (tco.cfg.ltc.dev ? "" : " (выход по умолчанию)") + "."); }
+  else { tcoLtcStop(); log("Выход LTC выключен."); }
+  tcoTimers(); tcoUi();
+}
+function tcoSetAn(on){
+  tco.cfg.an.on = !!on; tcoSave(); tco.lastAnF = null;
+  log(on ? "Выход Art-Net включён → " + (tcoAnTargets().join(", ") || "адрес не указан") + ":" + tco.cfg.an.port : "Выход Art-Net выключен.");
+  tcoTimers(); tcoUi();
+}
+function tcoOpen(){ $('prjMenu').classList.remove('open'); tcoListDevs(); tcoUi(); $('tcOutModal').classList.add('open'); }
+$('btnTcOut').addEventListener('click', tcoOpen);
+$('btnTcOut2').addEventListener('click', e => { e.stopPropagation(); tcoOpen(); });
+$('tcOutClose').addEventListener('click', () => $('tcOutModal').classList.remove('open'));
+$('tcOutModal').addEventListener('mousedown', e => { if(e.target === $('tcOutModal')) $('tcOutModal').classList.remove('open'); });
+$('tcoLtcOn').addEventListener('change', e => tcoSetLtc(e.target.checked));
+$('tcoAnOn').addEventListener('change', e => tcoSetAn(e.target.checked));
+$('tcoDev').addEventListener('change', async e => { tco.cfg.ltc.dev = e.target.value; tcoSave(); await tcoApplySink(); log("Выход LTC → " + (e.target.selectedOptions[0] || {}).textContent); });
+$('tcoDevRefresh').addEventListener('click', tcoListDevs);
+document.querySelectorAll('[data-tcoch]').forEach(b => b.addEventListener('click', () => { tco.cfg.ltc.ch = +b.dataset.tcoch; tcoSave(); tcoLtcSync(true); tcoUi(); }));
+$('tcoDb').addEventListener('input', e => { tco.cfg.ltc.db = +e.target.value; tcoSave(); tcoLtcSync(true); tcoUi(); });
+$('tcoAnIp').addEventListener('input', e => { tco.cfg.an.ip = e.target.value; tcoSave(); tco.lastAnF = null; tcoUi(); });
+$('tcoAnPort').addEventListener('input', e => { const v = parseInt(e.target.value, 10); if(v > 0 && v < 65536){ tco.cfg.an.port = v; tcoSave(); tco.lastAnF = null; } tcoUi(); });
+if(window.TC_NATIVE && window.TC_NATIVE.onNetError) window.TC_NATIVE.onNetError(m => log("Art-Net: ошибка отправки " + m));
+
+/* --- поиск устройств --- */
+function tcoRenderFound(){
+  const box = $('tcoFound'), sel = new Set(tcoAnTargets());
+  box.innerHTML = tco.found.map((d, i) => `<div class="tco-dev${sel.has(d.ip) ? ' sel' : ''}" data-i="${i}" title="Клик — добавить этот адрес в Art-Net (повторный клик — убрать)">
+    <span class="chk">${sel.has(d.ip) ? '✓' : ''}</span><span class="k${d.kind === 'resolume' ? ' res' : ''}">${d.kind === 'resolume' ? 'RESOLUME' : 'ART-NET'}</span>
+    <span class="n">${esc(d.name || d.short || d.ip)}${d.self ? ' · этот компьютер' : ''}</span><span class="ip">${esc(d.ip)}</span></div>`).join('');
+}
+$('tcoFound').addEventListener('click', e => {
+  const row = e.target.closest('.tco-dev'); if(!row) return;
+  const d = tco.found[+row.dataset.i]; if(!d) return;
+  let list = tcoAnTargets();
+  const DEF = ["2.255.255.255", "255.255.255.255", "10.255.255.255"];
+  if(list.includes(d.ip)) list = list.filter(x => x !== d.ip);
+  else { list = list.filter(x => !DEF.includes(x)); list.push(d.ip); }   // адрес «всем» заменяется найденным
+  tco.cfg.an.ip = list.join(", "); tcoSave(); tco.lastAnF = null;
+  if(list.length && !tco.cfg.an.on) tcoSetAn(true); else tcoUi();
+});
+$('tcoScan').addEventListener('click', async () => {
+  if(!tcoCanNet()) return;
+  const b = $('tcoScan'), st = $('tcoScanSt');
+  b.disabled = true; st.textContent = "ищу в сети… (несколько секунд)";
+  try{
+    const r = await window.TC_NATIVE.netScan({ artMs:2500 });
+    const seen = new Set();
+    tco.found = (r.found || []).filter(d => { const k = d.kind + "|" + d.ip; if(seen.has(k)) return false; seen.add(k); return true; })
+      .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "artnet" ? -1 : 1) || String(a.ip).localeCompare(String(b.ip), undefined, {numeric:true}));
+    st.textContent = tco.found.length ? "найдено: " + tco.found.length + " · клик по строке — добавить адрес" : "ничего не найдено в " + (r.nets || []).join(", ") + (r.artErr ? " · Art-Net: " + r.artErr : "") + " — проверьте сеть или введите IP вручную";
+    log("Поиск устройств: " + (tco.found.map(d => (d.name || d.ip) + " " + d.ip).join("; ") || "ничего"));
+  }catch(e){ st.textContent = "поиск не удался: " + (e.message || e); }
+  b.disabled = false; tcoUi();
+});
+
+// индикаторы — раз в полсекунды; после загрузки включаем сохранённые выходы
+setInterval(tcoUi, 500);
+setTimeout(async () => {
+  tcoUi();
+  if(tco.cfg.ltc.on && !(await tcoLtcStart())) log("Выход LTC: звук не запустился — откройте «📡 Выход таймкода» и включите заново.");
+  // в браузере звук разрешён только после клика — запускаем при первом же нажатии
+  if(tco.ctx && tco.ctx.state !== "running") document.addEventListener('pointerdown', () => { try{ tco.ctx && tco.ctx.resume(); }catch(e){} }, { once:true });
+  tcoTimers(); tcoUi();
+}, 300);
 
 function frame(){
   const r = tick();

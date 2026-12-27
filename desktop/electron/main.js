@@ -24,7 +24,7 @@ const MAC = process.platform === "darwin";
 const WIN = process.platform === "win32";
 const REPO = "slavahoh1976-ops/tc-sync";
 const FILE_BASE = "TC-Sync";
-const SHELL_API = 1;   // уровень возможностей оболочки (см. выше)
+const SHELL_API = 2;   // уровень возможностей оболочки (см. выше). 2 — отправка UDP-пакетов (Art-Net) и поиск устройств Art-Net
 const uiDir = () => path.join(app.getPath("userData"), "ui");
 function htmlInfo(txt) {
   const v = (String(txt).match(/const APP_VERSION = "([\d.]+)"/) || [])[1] || "";
@@ -95,6 +95,21 @@ ipcMain.handle("tc-osc", async (e, list) => {
   })));
   return { sent, errors };
 });
+
+// ---------------- Выход таймкода: готовые UDP-пакеты (ArtTimeCode) ----------------
+let lastUdpErr = 0;
+ipcMain.on("tc-udp", (e, host, port, data) => {
+  host = String(host || "").trim(); port = port | 0;
+  if (!/^[a-zA-Z0-9.\-:]{1,253}$/.test(host) || !(port > 0 && port < 65536) || !data || data.length > 1500) return;
+  try {
+    udpSock().send(Buffer.from(data), port, host, (err) => {
+      if (err && Date.now() - lastUdpErr > 3000) { lastUdpErr = Date.now(); try { e.sender.send("tc-net-error", host + ":" + port + " — " + (err.code || err.message)); } catch (x) { /* окно закрыто */ } }
+    });
+  } catch (x) { /* сокет пересоздастся */ }
+});
+// поиск устройств: Art-Net (ArtPoll — пульты, медиасерверы, узлы) и Resolume (веб-сервер)
+let netScanBusy = null;
+ipcMain.handle("tc-netscan", (e, o) => { if (!netScanBusy) netScanBusy = require("./scan").scan(o || {}).finally(() => { netScanBusy = null; }); return netScanBusy; });
 
 // ---------------- Ping ----------------
 ipcMain.handle("tc-ping", (e, host) => new Promise((res) => {
