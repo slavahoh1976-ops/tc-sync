@@ -14,7 +14,10 @@ window.TC_NATIVE = {
   udp: (host, port, data) => ipcRenderer.send("tc-udp", String(host), port | 0, data),
   netScan: (o) => ipcRenderer.invoke("tc-netscan", o || {}),
   onNetError: (fn) => { ipcRenderer.removeAllListeners("tc-net-error"); ipcRenderer.on("tc-net-error", (e, m) => fn(m)); },
-  shellApi: 2,
+  // приём таймкода по Art-Net (оболочка 3): кадр [ч, м, с, к, тип 0..3, ip]
+  artIn: (on, port) => ipcRenderer.invoke("tc-artin", !!on, port | 0),
+  onArtIn: (fn, err) => { ipcRenderer.removeAllListeners("tc-artin-frame"); ipcRenderer.removeAllListeners("tc-artin-err"); ipcRenderer.on("tc-artin-frame", (e, f) => fn(f)); if (err) ipcRenderer.on("tc-artin-err", (e, m) => err(m)); },
+  shellApi: 3,
   updateKind: () => ipcRenderer.invoke("tc-update-kind"),
   uiUpdate: (u) => ipcRenderer.invoke("tc-ui-update", { url: String(u.url), name: String(u.name), sha256: String(u.sha256 || "") }),
   update: (u) => ipcRenderer.invoke("tc-update", { url: String(u.url), name: String(u.name), sha256: String(u.sha256 || "") }),

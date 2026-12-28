@@ -24,7 +24,7 @@ const MAC = process.platform === "darwin";
 const WIN = process.platform === "win32";
 const REPO = "slavahoh1976-ops/tc-sync";
 const FILE_BASE = "TC-Sync";
-const SHELL_API = 2;   // уровень возможностей оболочки (см. выше). 2 — отправка UDP-пакетов (Art-Net) и поиск устройств Art-Net
+const SHELL_API = 3;   // уровень возможностей оболочки (см. выше). 2 — отправка UDP-пакетов (Art-Net) и поиск устройств Art-Net; 3 — приём ArtTimeCode
 const uiDir = () => path.join(app.getPath("userData"), "ui");
 function htmlInfo(txt) {
   const v = (String(txt).match(/const APP_VERSION = "([\d.]+)"/) || [])[1] || "";
@@ -98,6 +98,27 @@ ipcMain.handle("tc-osc", async (e, list) => {
 
 // ---------------- Выход таймкода: готовые UDP-пакеты (ArtTimeCode) ----------------
 let lastUdpErr = 0;
+// ---------------- Приём таймкода по Art-Net (ArtTimeCode, UDP 6454) ----------------
+let artIn = null;
+function artInStop() { if (artIn) { try { artIn.close(); } catch (x) { /* уже закрыт */ } artIn = null; } }
+ipcMain.handle("tc-artin", (e, on, port) => new Promise((res) => {
+  artInStop();
+  if (!on) return res({ ok: true });
+  const wc = e.sender, p = (port | 0) || 6454;
+  const sock = dgram.createSocket({ type: "udp4", reuseAddr: true });
+  let started = false;
+  sock.on("error", (err) => {
+    if (!started) { try { sock.close(); } catch (x) { /* */ } artIn = null; return res({ ok: false, error: err.code || err.message }); }
+    try { wc.send("tc-artin-err", err.code || err.message); } catch (x) { /* окно закрыто */ }
+  });
+  sock.on("message", (m, r) => {
+    // "Art-Net\0", OpCode 0x9700 (LE), ProtVer, Filler1, StreamId, Frames, Seconds, Minutes, Hours, Type
+    if (m.length < 19 || m.toString("latin1", 0, 8) !== "Art-Net\0" || m.readUInt16LE(8) !== 0x9700) return;
+    try { wc.send("tc-artin-frame", [m[17], m[16], m[15], m[14], m[18] & 3, r.address]); } catch (x) { /* окно закрыто */ }
+  });
+  sock.bind({ port: p, exclusive: false }, () => { started = true; artIn = sock; try { sock.setBroadcast(true); } catch (x) { /* */ } res({ ok: true, port: p }); });
+}));
+
 ipcMain.on("tc-udp", (e, host, port, data) => {
   host = String(host || "").trim(); port = port | 0;
   if (!/^[a-zA-Z0-9.\-:]{1,253}$/.test(host) || !(port > 0 && port < 65536) || !data || data.length > 1500) return;

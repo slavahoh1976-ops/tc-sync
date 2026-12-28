@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="tc-shell" content="2"><!-- какая оболочка нужна этой странице (см. desktop/electron/main.js, SHELL_API) -->
+<meta name="tc-shell" content="3"><!-- какая оболочка нужна этой странице (см. desktop/electron/main.js, SHELL_API) -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Resolume TC Sync PRO</title>
 <meta name="claude:search" content="Тёмный пульт для синхронизации Resolume по таймкоду LTC и по часам ПК. Трек-лист пресетов с OSC-командами для нескольких серверов, отсчёт до следующего пресета, GO и BLACKOUT. Похоже на show control / cue list для видеосерверов.">
@@ -429,6 +429,51 @@
   .src .tc-status{font-size:calc(12.5 * var(--k)); text-transform:none; letter-spacing:0;}
   .src .vu{height:calc(22 * var(--k));} .src .vu-label{line-height:calc(22 * var(--k)); font-size:calc(12 * var(--k));}
 
+  /* массовые правки */
+  #bulkModal .osc-modal{width:calc(900 * var(--k)); height:min(calc(820 * var(--k)), 92vh); max-height:92vh; display:flex; flex-direction:column; overflow:hidden;}
+  .bk-sec{font-size:calc(13 * var(--k)); font-weight:800; letter-spacing:.08em; color:var(--muted); text-transform:uppercase; margin:calc(4 * var(--k)) 0 calc(6 * var(--k));}
+  .bk-row{display:flex; align-items:center; gap:calc(8 * var(--k)); flex-wrap:wrap; margin-bottom:calc(10 * var(--k));}
+  .bk-row .segmented{flex:none; display:flex;} .bk-row .segmented .mode-btn{height:calc(34 * var(--k)); font-size:calc(14 * var(--k)); padding:0 calc(14 * var(--k)); white-space:nowrap; display:flex; align-items:center;}
+  .bk-ops{display:flex; width:100%; margin-bottom:calc(10 * var(--k));}
+  .bk-ops .mode-btn{flex:1; height:calc(38 * var(--k)); font-size:calc(14.5 * var(--k)); white-space:nowrap; display:flex; align-items:center; justify-content:center;}
+  .bk-panel{flex:none; min-height:calc(163 * var(--k)); box-sizing:border-box; background:#181818; border:1px solid #000; border-radius:calc(5 * var(--k)); padding:calc(12 * var(--k)) calc(14 * var(--k)); margin-bottom:calc(10 * var(--k));}
+  .bk-panel .bk-row:last-child{margin-bottom:0;}
+  .bk-panel label.l{min-width:calc(150 * var(--k)); font-size:calc(14 * var(--k)); color:var(--muted);}
+  .bk-panel input[type=number], .bk-panel input.num{width:calc(90 * var(--k)); text-align:center; font:700 calc(18 * var(--k)) Consolas,monospace; color:var(--yellow); height:calc(36 * var(--k));}
+  .bk-panel input.tc{width:calc(170 * var(--k)); text-align:center; font:700 calc(18 * var(--k)) Consolas,monospace; color:var(--yellow); height:calc(36 * var(--k));}
+  .bk-panel input.txt{flex:1; min-width:calc(200 * var(--k)); height:calc(36 * var(--k)); font-family:Consolas,monospace;}
+  .bk-panel select{height:calc(36 * var(--k)); min-width:calc(200 * var(--k));}
+  .bk-panel .chk{display:flex; align-items:center; gap:calc(6 * var(--k)); font-size:calc(14 * var(--k)); cursor:pointer;}
+  .bk-panel .chk code{font:calc(13 * var(--k)) Consolas,monospace; color:#9fb6c8;}
+  #bkNums{width:calc(220 * var(--k)); height:calc(34 * var(--k)); font-family:Consolas,monospace;}
+  .bk-prev{flex:1 1 0; min-height:calc(80 * var(--k)); overflow-y:auto; overscroll-behavior:contain; background:#121212; border:1px solid #000; border-radius:calc(5 * var(--k));}
+  .bk-prev table{width:100%; border-collapse:collapse; font-size:calc(13.5 * var(--k));}
+  .bk-prev td{padding:calc(6 * var(--k)) calc(8 * var(--k)); border-bottom:1px solid #222; vertical-align:top;}
+  .bk-prev td.n{width:calc(36 * var(--k)); color:var(--muted); font-family:Consolas,monospace;}
+  .bk-prev td.nm{width:22%; color:#fff;}
+  .bk-prev .was{font-family:Consolas,monospace; color:#8a8a8a; text-decoration:line-through; word-break:break-all;}
+  .bk-prev .now{font-family:Consolas,monospace; color:var(--green); word-break:break-all;}
+  .bk-prev tr.bad .now{color:var(--red); text-decoration:none;}
+  .bk-prev .empty{padding:calc(16 * var(--k)); color:var(--muted); text-align:center; font-size:calc(14 * var(--k));}
+  .bk-step{display:inline-flex; align-items:stretch; border:1px solid #000; border-radius:calc(4 * var(--k)); overflow:hidden;}
+  .bk-step button{width:calc(34 * var(--k)); height:calc(36 * var(--k)); padding:0; border:0; border-radius:0; font:700 calc(20 * var(--k))/1 system-ui; background:#2a2a2a; color:#ddd; cursor:pointer;}
+  .bk-step button:hover{background:#3a3a3a; color:#fff;} .bk-step button:active{background:#1fb3d4;}
+  .bk-step input{border:0 !important; border-radius:0 !important; width:calc(64 * var(--k)) !important; -moz-appearance:textfield;}
+  .bk-step input::-webkit-inner-spin-button, .bk-step input::-webkit-outer-spin-button{-webkit-appearance:none; margin:0;}
+  .bk-prev td.ck{width:calc(28 * var(--k)); padding-right:0;}
+  .bk-prev td.ck input{width:calc(16 * var(--k)); height:calc(16 * var(--k)); cursor:pointer; accent-color:#1fb3d4;}
+  .bk-prev tr.off td:not(.ck){opacity:.35;} .bk-prev tr.off .now, .bk-prev tr.off .diff{text-decoration:line-through;}
+  .bk-prev tbody tr{cursor:pointer;} .bk-prev tbody tr:hover{background:#1a1f22;} .bk-prev tr.bad{cursor:default;}
+  .bk-prev .diff{font-family:Consolas,monospace; color:#cfd6dc; word-break:break-all; line-height:1.55;}
+  .bk-prev .diff s{color:#e08a8a; text-decoration:none;} .bk-prev .diff s::after{content:"→"; color:#9a9a9a; margin:0 2px;}
+  .bk-prev .diff b{color:#0f1a10; background:var(--green); border-radius:3px; padding:0 3px; font-weight:800;}
+  .bk-prev .diff i{color:#8a8a8a; font-style:normal;}
+  .bk-prev thead th{position:sticky; top:0; z-index:1; background:#1b1b1b; text-align:left; font-size:calc(12 * var(--k)); font-weight:700; color:var(--muted); padding:calc(6 * var(--k)) calc(8 * var(--k)); border-bottom:1px solid #000;}
+  .bk-prev thead a{color:#1fb3d4; cursor:pointer; margin-right:calc(10 * var(--k)); text-decoration:none;} .bk-prev thead a:hover{text-decoration:underline;}
+  .bk-keys{font-size:calc(12 * var(--k)); color:#6f6f6f; margin-right:calc(6 * var(--k));}
+  .bk-foot{display:flex; align-items:center; gap:calc(10 * var(--k)); margin-top:calc(10 * var(--k));}
+  .bk-foot .sum{flex:1; font-size:calc(14 * var(--k)); color:var(--muted);}
+  .bk-foot .sum b{color:#fff;}
   /* выход таймкода */
   .tco-btn{flex:none; display:inline-flex; align-items:center; gap:calc(5 * var(--k)); height:calc(24 * var(--k)); padding:0 calc(7 * var(--k)); font-size:calc(12 * var(--k)); letter-spacing:.04em;}
   .tco-btn i{font-style:normal; padding:0 calc(4 * var(--k)); border-radius:calc(3 * var(--k)); background:#2a2a2a; color:#6d6d6d; font-size:calc(10.5 * var(--k)); line-height:calc(15 * var(--k));}
@@ -557,7 +602,7 @@
   <div class="brand"><b>TC SYNC</b><small>RESOLUME · PRO</small></div>
   <span class="hd-lbl">Источник</span>
   <div class="sw" title="Какой таймкод ведёт шоу">
-    <label class="src-ltc"><input type="radio" name="srcHd" id="hdExt"> LTC</label>
+    <label class="src-ltc"><input type="radio" name="srcHd" id="hdExt"> <span id="hdExtLbl">LTC</span></label>
     <label class="src-int"><input type="radio" name="srcHd" id="hdInt"> Внутренний</label>
   </div>
   <span class="hd-lbl">FPS</span>
@@ -608,9 +653,9 @@
     <div class="big master" id="masterTc">00:00:00:00</div>
     <div class="srcs">
       <div class="src">
-        <div class="src-h"><label class="radio"><input type="radio" name="src" id="rbExt"> LTC</label><div class="tc-status red" id="extStatus">Нет сигнала</div><div class="tc-main ext" id="extTcMain">00:00:00:00</div></div>
+        <div class="src-h"><label class="radio"><input type="radio" name="src" id="rbExt"> <span id="extKindLbl">LTC</span></label><div class="tc-status red" id="extStatus">Нет сигнала</div><div class="tc-main ext" id="extTcMain">00:00:00:00</div></div>
         <div class="ctl-line">
-          <select class="grow" id="selDev" title="Звуковой вход, на который приходит LTC"><option value="">Вход по умолчанию</option></select>
+          <select class="grow" id="selDev" title="Откуда приходит внешний таймкод: звуковой вход (LTC) или сеть (Art-Net)"><option value="">Вход по умолчанию</option></select>
           <select id="selCh" title="Канал"><option>L</option><option>R</option><option>MONO</option></select>
           <button id="btnRefreshDevices" title="Обновить список аудиоустройств">🔄</button>
           <button class="btn-accent" id="btnAudio" title="Открыть / закрыть звуковой вход (LTC)">▶ Открыть</button>
@@ -669,6 +714,7 @@
       <button class="btn-mini edit-only" id="btnUndo" title="Ctrl+Z">↶ Undo</button>
       <button class="btn-mini edit-only" id="btnRedo" title="Ctrl+Y">↷ Redo</button>
       <button class="btn-mini edit-only" id="btnSortTc" title="Сортировать">↕ Сортировать</button>
+      <button class="btn-mini edit-only" id="btnBulk" title="Макросы — массовые правки: сдвиг колонок и клипов, сдвиг времени, найти и заменить, цель и значение — сразу для многих пресетов">🧰 Макросы</button>
       <button class="btn-mini btn-check edit-only" id="btnValidate" title="Проверить на ошибки">🛠 Проверка</button>
       <button class="btn-mini btn-accent" id="btnRunSel">▶ Запустить выбранный</button>
     </div>
@@ -936,6 +982,66 @@
 <div class="toast" id="toast"></div>
 <div class="ctx-menu" id="ctxMenu"></div>
 
+<div class="osc-modal-backdrop" id="bulkModal">
+  <div class="osc-modal">
+    <h3><span>🧰 Макросы — массовые правки</span><span class="sub" style="font-size:calc(13 * var(--k)); color:var(--muted); font-weight:600;">сразу для многих пресетов · сначала предпросмотр, Ctrl+Z — отменить всё</span><span class="close-x" id="bulkClose">✕</span></h3>
+
+    <div class="bk-sec">Какие пресеты</div>
+    <div class="bk-row">
+      <div class="segmented" id="bkScope">
+        <div class="mode-btn" data-bks="sel">Выбранные (<span id="bkSelN">0</span>)</div>
+        <div class="mode-btn" data-bks="from">С пресета № … до конца</div>
+        <div class="mode-btn" data-bks="nums">По номерам</div>
+        <div class="mode-btn" data-bks="all">Все (<span id="bkAllN">0</span>)</div>
+      </div>
+      <input type="number" id="bkFromN" min="1" step="1" value="1" title="Номер из колонки «#» трек-листа: этот пресет и все после него" style="width:calc(80 * var(--k)); height:calc(34 * var(--k)); text-align:center; font:700 calc(17 * var(--k)) Consolas,monospace; color:var(--yellow);">
+      <input id="bkNums" placeholder="например 3-10, 12 или 5-" title="Номера из колонки «#» трек-листа: через запятую, диапазоны через дефис; «5-» — с 5-го до конца">
+    </div>
+
+    <div class="bk-sec">Что сделать</div>
+    <div class="bk-ops segmented" id="bkOps">
+      <div class="mode-btn" data-bko="col">⇆ Колонки ±</div>
+      <div class="mode-btn" data-bko="clip">▦ Клип ±</div>
+      <div class="mode-btn" data-bko="time">⏱ Время ±</div>
+      <div class="mode-btn" data-bko="find">🔎 Найти / заменить</div>
+      <div class="mode-btn" data-bko="tv">🎯 ПК и значение</div>
+    </div>
+
+    <div class="bk-panel" data-bkp="col">
+      <div class="bk-row"><label class="l">Сдвинуть номер на</label><span class="bk-step"><button type="button" data-bkstep="bkColBy" data-d="-1">−</button><input type="number" id="bkColBy" value="1" step="1"><button type="button" data-bkstep="bkColBy" data-d="1">+</button></span><label class="l" style="min-width:0">начиная с колонки</label><span class="bk-step"><button type="button" data-bkstep="bkColFrom" data-d="-1">−</button><input type="number" id="bkColFrom" value="1" min="1" step="1"><button type="button" data-bkstep="bkColFrom" data-d="1">+</button></span><span class="tco-note">колонки с меньшими номерами не трогаются</span></div>
+      <div class="bk-row">
+        <label class="chk"><input type="checkbox" id="bkColA" checked> колонки <code>/composition/columns/N/…</code></label>
+        <label class="chk"><input type="checkbox" id="bkColB" checked> колонка клипа <code>/layers/L/clips/N/…</code></label>
+        <span class="tco-note">для вставленной в Resolume колонки</span>
+      </div>
+    </div>
+    <div class="bk-panel" data-bkp="clip">
+      <div class="bk-row"><label class="chk" style="min-width:calc(150 * var(--k))"><input type="checkbox" id="bkClC" checked> по колонкам на</label><span class="bk-step"><button type="button" data-bkstep="bkClCBy" data-d="-1">−</button><input type="number" id="bkClCBy" value="1" step="1"><button type="button" data-bkstep="bkClCBy" data-d="1">+</button></span><label class="l" style="min-width:0">начиная с колонки</label><span class="bk-step"><button type="button" data-bkstep="bkClCFrom" data-d="-1">−</button><input type="number" id="bkClCFrom" value="1" min="1" step="1"><button type="button" data-bkstep="bkClCFrom" data-d="1">+</button></span></div>
+      <div class="bk-row"><label class="chk" style="min-width:calc(150 * var(--k))"><input type="checkbox" id="bkClL"> по слоям на</label><span class="bk-step"><button type="button" data-bkstep="bkClLBy" data-d="-1">−</button><input type="number" id="bkClLBy" value="1" step="1"><button type="button" data-bkstep="bkClLBy" data-d="1">+</button></span><label class="l" style="min-width:0">начиная со слоя</label><span class="bk-step"><button type="button" data-bkstep="bkClLFrom" data-d="-1">−</button><input type="number" id="bkClLFrom" value="1" min="1" step="1"><button type="button" data-bkstep="bkClLFrom" data-d="1">+</button></span></div>
+      <div class="bk-row"><span class="tco-note">меняется клип <code>/composition/layers/L/clips/C/…</code> — по колонке, по слою или по обоим сразу</span>
+        <label class="chk" title="Прозрачность, эффекты и другие адреса /composition/layers/L/… без клипа"><input type="checkbox" id="bkClLAll"> при сдвиге слоёв — и остальные адреса слоя</label></div>
+    </div>
+    <div class="bk-panel" data-bkp="time">
+      <div class="bk-row"><label class="l">Сдвинуть таймкод</label>
+        <div class="segmented" id="bkTimeSign"><div class="mode-btn active" data-bkt="1">＋ позже</div><div class="mode-btn" data-bkt="-1">− раньше</div></div>
+        <input class="tc" id="bkTime" value="00:00:01:00" placeholder="ЧЧ:ММ:СС:КК"></div>
+      <div class="bk-row"><span class="tco-note">Только пресеты по таймкоду; пресеты «Дата и время ПК» и «Интервал» не меняются.</span></div>
+    </div>
+    <div class="bk-panel" data-bkp="find">
+      <div class="bk-row"><label class="l">Найти в OSC-адресах</label><input class="txt" id="bkFind" placeholder="например /video/opacity" spellcheck="false"></div>
+      <div class="bk-row"><label class="l">Заменить на</label><input class="txt" id="bkRepl" placeholder="пусто — удалить найденное" spellcheck="false"></div>
+    </div>
+    <div class="bk-panel" data-bkp="tv">
+      <div class="bk-row"><label class="l">Цель (ПК) всех команд</label><select id="bkTarget"></select></div>
+      <div class="bk-row"><label class="l">Значение всех команд</label><input class="num" id="bkVal" placeholder="не менять" style="width:calc(140 * var(--k))"><span class="tco-note">например 1, 0, 0.5 · пусто — не менять</span></div>
+    </div>
+
+    <div class="bk-sec">Предпросмотр</div>
+    <div class="bk-prev" id="bkPrev"></div>
+    <div class="bk-foot"><span class="sum" id="bkSum"></span><span class="bk-keys">Esc — закрыть · Ctrl+Enter — применить</span><button id="bkCancel">Отмена</button><button class="btn-accent" id="bkApply">Применить</button></div>
+  </div>
+</div>
+
 <div class="osc-modal-backdrop" id="tcOutModal">
   <div class="osc-modal">
     <h3><span>📡 Выход таймкода</span><span class="sub" style="font-size:calc(13 * var(--k)); color:var(--muted); font-weight:600;">внутренний таймкод → LTC и Art-Net, по отдельности или вместе</span><span class="close-x" id="tcOutClose">✕</span></h3>
@@ -964,7 +1070,7 @@
   </div>
 </div>
 
-<script type="application/json" id="i18nEn">{"Тёмный пульт для синхронизации Resolume по таймкоду LTC и по часам ПК. Трек-лист пресетов с OSC-командами для нескольких серверов, отсчёт до следующего пресета, GO и BLACKOUT. Похоже на show control / cue list для видеосерверов": "Dark control desk for syncing Resolume to LTC timecode and the PC clock. Cue list with OSC commands for several servers, countdown to the next cue, GO and BLACKOUT. Show control / cue list for video servers", "На вход приходит звук, но LTC в нём не распознан: проверьте канал L / R / MONO, отключите «Улучшения звука» и шумоподавление у этого входа в Windows, уберите перегруз (уровень ниже −3 dB": "There is sound on the input, but no LTC in it: check channel L / R / MONO, turn off “Audio enhancements” and noise suppression for this input in Windows, avoid clipping (level below −3 dB", "таймкод (▶ Start); на паузе LTC молчит, а Art-Net отдаёт кадр паузы. Частота — как выбрана в шапке (24 / 25 / 29.97 / 30). Настройки сохраняются на этом компьютере": "timecode is running (▶ Start); when paused, LTC is silent and Art-Net sends the paused frame. Frame rate — as selected in the header (24 / 25 / 29.97 / 30). Settings are saved on this computer", "Удалятся все пресеты, серверы (останется Local Resolume 127.0.0.1:7000) и пресеты старта. FPS станет 25, внутренний таймкод — 00:00:00:00, приём LTC остановится": "All cues, servers (Local Resolume 127.0.0.1:7000 stays) and start points will be deleted. FPS becomes 25, internal timecode 00:00:00:00, LTC input stops", "Программа загрузит новую версию и перезапустит окно — несколько секунд. Касперский и другие антивирусы не попросят разрешение заново. Проект сохранится": "The program will download the new version and reload the window — a few seconds. Kaspersky and other antivirus software won't ask for permission again. Your project is kept", "Через заданное время после предыдущего срабатывания. Первый раз — после включения Auto или правки пресета; GO начинает отсчёт заново": "After the set time since the previous firing. First time — after Auto is turned on or the cue is edited; GO restarts the count", "Windows не смогла запустить вход. Чаще всего его блокирует Касперский: у программы нет цифровой подписи, и он не даёт ей микрофон": "Windows could not start the input. Most often Kaspersky blocks it: the program has no digital signature, so it is denied the microphone", "macOS не дала доступ: Системные настройки → Защита и безопасность → Конфиденциальность → Микрофон → включите Resolume TC Sync PRO": "macOS denied access: System Preferences → Security & Privacy → Privacy → Microphone → enable Resolume TC Sync PRO", "Windows не дала доступ: Параметры → Конфиденциальность и защита → Микрофон → включите доступ для классических приложений": "Windows denied access: Settings → Privacy & security → Microphone → allow desktop apps", "Если Касперского нет: вход может держать другая программа в монопольном режиме (LTC2OSC, Wire, DAW) или сбоит драйвер": "Without Kaspersky: another program may hold the input in exclusive mode (LTC2OSC, Wire, DAW), or the driver has failed", "Колесо мыши — масштаб · Shift+колесо — сдвиг · двойной клик — весь таймлайн · флажки можно тащить (с Shift — по кадру": "Mouse wheel — zoom · Shift+wheel — scroll · double-click — whole timeline · drag the flags (with Shift — frame by frame", "Клик — свойства · правая кнопка — меню · Ctrl+клик — добавить к выбору · Shift+клик — диапазон · тяни за # — порядок": "Click — properties · right-click — menu · Ctrl+click — add to selection · Shift+click — range · drag by # — reorder", "Если файл не скачался (в окне просмотра скачивание бывает заблокировано) — скопируйте текст и сохраните его вручную": "If the file didn't download (downloads can be blocked in the preview window), copy the text and save it manually", "В этом окне звук недоступен (например, внутри Claude). Откройте программу для Windows / Mac или страницу в Chrome": "Audio isn't available in this window (e.g. inside Claude). Open the Windows / Mac program or the page in Chrome", "На выбранном входе тишина: выберите в списке вход, куда подключён LTC, проверьте канал L / R / MONO и кабель": "Silence on the selected input: pick the input where LTC is connected, check channel L / R / MONO and the cable", "ТЕСТ OSC отправит /composition/columns/1/connect = 1 на ВСЕ включённые серверы — колонка 1 запустится в эфир": "OSC TEST will send /composition/columns/1/connect = 1 to ALL enabled servers — column 1 will go live", "Не найдено. Проверьте в Resolume: Настройки → Webserver (порт 8080) включён; компьютеры в одной сети": "Not found. In Resolume check: Preferences → Webserver (port 8080) is on; computers are on the same network", "Галочка — поле участвует в условии, без галочки — «любое» (**). Offset сервера применяется и здесь": "Checked — the field is part of the condition, unchecked — “any” (**). Server offset applies here too", "Программа скачает новую версию, установит её и перезапустится. Проект сохраните заранее (Save JSON": "The program will download the new version, install it and restart. Save your project first (Save JSON", "Art-Net работает только в программе для Windows / Mac — в браузере отправка по сети недоступна": "Art-Net works only in the Windows / Mac program — the browser can't send over the network", "Браузер не дал доступ к звуку: разрешите микрофон для этой страницы (значок в адресной строке": "The browser denied audio access: allow the microphone for this page (icon in the address bar", "браузер). Отправка OSC по сети, Ping и поиск Resolume работают в программе для Windows / Mac": "browser). Sending OSC over the network, Ping and Resolume search work in the Windows / Mac program", "OSC-порт новых серверов — 7000. В Resolume включите: Настройки → OSC → OSC Input, порт 7000": "OSC port for new servers — 7000. In Resolume enable: Preferences → OSC → OSC Input, port 7000", "Команды для него перестанут отправляться — такие пресеты будут подсвечены как ошибки": "Commands to it will no longer be sent — such cues will be highlighted as errors", "Поиск Resolume в сети доступен только в программе (браузер не умеет опрашивать сеть": "Network search for Resolume is available only in the program (a browser can't scan the network", "3. Правой кнопкой по каждой записи Resolume TC Sync PRO → Ограничения → Доверенные": "3. Right-click each Resolume TC Sync PRO entry → Restrictions → Trusted", "1. Безопасность → Предотвращение вторжений → Настройки → Управление приложениями": "1. Security → Host Intrusion Prevention → Settings → Manage applications", "Несколько адресов — через запятую. Широковещательный адрес (…255) — всем в сети": "Several addresses — comma-separated. Broadcast address (…255) — everyone on the network", "Система не смогла запустить вход: он занят другой программой или сбой драйвера": "The system couldn't start the input: it is busy in another program or the driver failed", "Выход LTC: звук не запустился — откройте «📡 Выход таймкода» и включите заново": "LTC out: audio didn't start — open “📡 Timecode output” and turn it on again", "Offset: отрицательное — раньше, положительное — позже (в кадрах текущего FPS": "Offset: negative — earlier, positive — later (in frames of the current FPS", "GO: нет пресетов для запуска (Reset таймкода сбрасывает запущенные через GO": "GO: no cues to fire (a timecode Reset clears cues fired with GO", "Ползунок: тащите, чтобы двигать видимый участок; клик — перейти в это место": "Scroll bar: drag to move the visible part; click — jump there", "Перетащите, чтобы сдвинуть время (по секундам); с Shift — точно, по кадру": "Drag to move the time (by seconds); with Shift — precisely, frame by frame", "Новая версия скачается и откроется — перетащите программу в «Программы»": "The new version will download and open — drag the program into “Applications”", "Клик — поставить время, двойной клик — поставить и Start, × — удалить": "Click — set the time, double-click — set and Start, × — delete", "Новая версия открыта в Finder — перетащите её в «Программы» с заменой": "The new version is open in Finder — drag it into “Applications” and replace", "Разные ПК": "Different PCs", "Время старта внутреннего таймкода (HH:MM:SS:FF), Enter — установить": "Internal timecode start time (HH:MM:SS:FF), Enter — set", "Ровно по часам компьютера: каждые 00:05:00 — в 10:00, 10:05, 10:10…": "Exactly by the computer clock: every 00:05:00 — at 10:00, 10:05, 10:10…", "световые пульты, медиасерверы, Resolume — всё, что отвечает в сети": "lighting consoles, media servers, Resolume — anything that answers on the network", "Поиск Resolume в локальной сети (веб-сервер Resolume, порт 8080)…": "Searching for Resolume on the local network (Resolume webserver, port 8080)…", "Этот браузер не умеет выбирать аудиовыход — звук идёт в системный": "This browser can't choose an audio output — sound goes to the system default", "Команда вставлена": "Command inserted", "После обновления программы новую версию нужно отметить так же": "After a program update, mark the new version the same way", "внутренний таймкод → LTC и Art-Net, по отдельности или вместе": "internal timecode → LTC and Art-Net, separately or together", "Переместить выше": "Move up", "Отдавать внутренний таймкод на аудиовыход (LTC) и в Art-Net": "Send the internal timecode to an audio output (LTC) and to Art-Net", "Пресеты срабатывают сами по таймкоду, времени и интервалу": "Cues fire automatically by timecode, time and interval", "Эфир — только пульт и трек-лист; Редактор — с инспектором": "Live — desk and cue list only; Editor — with the inspector", ". Если LTC придёт на другой вход, выберите его в списке": ". If LTC arrives on another input, pick it in the list", "Если LTC придёт на другой вход, выберите его в списке": "If LTC arrives on another input, pick it in the list", "(нужно ЧЧ:ММ:СС, например 00:05:00 или 00:05:00 clock": "(need HH:MM:SS, e.g. 00:05:00 or 00:05:00 clock", "нужно ЧЧ:ММ:СС, например 00:05:00 или 00:05:00 clock": "need HH:MM:SS, e.g. 00:05:00 or 00:05:00 clock", "пустая маска даты/времени (срабатывал бы каждую секунду": "empty date/time mask (would fire every second", "Удерживать таймкод при кратковременной пропаже сигнала": "Hold the timecode during short signal dropouts", "в адресе остался шаблон {N}/{L}/{C} — подставьте номер": "the address still has a {N}/{L}/{C} placeholder — put a number in", "Поиск в сети работает в программе для Windows / Mac": "Network search works in the Windows / Mac program", "готов. OSC уходит по сети, LTC — со звукового входа": "ready. OSC goes over the network, LTC comes from the audio input", "Пресеты старта: «＋ Пресет» сохраняет время из поля": "Start points: “＋ Point” saves the time from the field", "загружена новая версия программы, оболочка прежняя": "the new program version is loaded, same shell", "composition/layers/{слой}/clips/{колонка}/connect": "composition/layers/{layer}/clips/{column}/connect", "Вход не найден: нажмите 🔄 и выберите вход заново": "Input not found: press 🔄 and choose the input again", "Сейчас идёт таймкод — лучше обновиться после шоу": "Timecode is running — better update after the show", "Изменения применяются сразу · Ctrl+Z — отменить": "Changes apply immediately · Ctrl+Z — undo", "Открыт DMG — перетащите программу в «Программы»": "DMG opened — drag the program into “Applications”", "введите время ЧЧ:ММ:СС (от 00:00:01 до 24:00:00": "enter time HH:MM:SS (from 00:00:01 to 24:00:00", "Например: column, connect, opacity, disconnect": "E.g.: column, connect, opacity, disconnect", "Сортировано: сначала таймкод, затем дата/время": "Sorted: timecode first, then date/time", "Сбросить всю программу к начальному состоянию": "Reset the whole program to its initial state", "2.255.255.255 или 192.168.1.20, 192.168.1.21": "2.255.255.255 or 192.168.1.20, 192.168.1.21", "Версия — нажмите, чтобы проверить обновления": "Version — click to check for updates", "Ping работает в программе для Windows / Mac": "Ping works in the Windows / Mac program", "Выход таймкода: LTC на аудиовыход и Art-Net": "Timecode output: LTC to an audio output and Art-Net", "Диагностика скопирована — вставьте её в чат": "Diagnostics copied — paste them into the chat", "Новая версия загружена — перезапускаю окно…": "New version loaded — reloading the window…", "Прошло от предыдущего пресета до следующего": "Elapsed from the previous cue to the next", "Срабатывает каждые N секунд / минут / часов": "Fires every N seconds / minutes / hours", "⟲ Программа сброшена к начальному состоянию": "⟲ Program reset to its initial state", "Клик — свойства ниже, правая кнопка — меню": "Click — properties below, right-click — menu", "Ничего не отправлять — только запись в лог": "Send nothing — only write to the log", "Откроется страница загрузки новой версии": "The download page for the new version will open", "Поиск LTC…": "Finding LTC…", "Восстановлен последний проект: пресетов": "Last project restored: cues", "Таймкод по LTC: выберите источник «LTC»": "Timecode from LTC: choose the “LTC” source", "Устанавливаю, программа перезапустится…": "Installing, the program will restart…", "нужна новая оболочка — ставлю полностью": "needs a new shell — installing in full", "Запускать пресеты и во время удержания": "Fire cues during hold too", "Звуковой вход, на который приходит LTC": "Audio input that receives LTC", "система не дала разрешение на микрофон": "the system denied microphone permission", "проверьте сеть или введите IP вручную": "check the network or enter the IP manually", "Быстрый выбор — КЛИП (Слой × Колонка": "Quick pick — CLIP (Layer × Column", "Открыть / закрыть звуковой вход (LTC": "Open / close the audio input (LTC", "Все найденные Resolume уже в списке": "All found Resolume servers are already in the list", "нажмите, чтобы проверить обновления": "click to check for updates", "⚠ Пресетов с неверным таймкодом для": "⚠ Cues with invalid timecode for", "Выход LTC: не удалось открыть звук": "LTC out: couldn't open audio", "Звук: доступ ко входу по умолчанию": "Audio: access to the default input", "пропущенные пресеты не запускаются": "missed cues are not fired", "Вставить /columns/.../connect = 1": "Insert /columns/.../connect = 1", "Запустить следующий пресет (Space": "Fire the next cue (Space", "правая кнопка: действия с группой": "right-click: group actions", "📡 Выход таймкода (LTC / Art-Net)…": "📡 Timecode output (LTC / Art-Net)…", "Выход LTC: аудиовыход недоступен": "LTC out: audio output unavailable", "🔒 Show Lock: изменения запрещены": "🔒 Show Lock: editing is locked", "Вставить /clips/.../connect = 1": "Insert /clips/.../connect = 1", "Не удалось проверить обновления": "Couldn't check for updates", "клик по строке — добавить адрес": "click a row to add its address", "2. В поиске наберите «tc-sync»": "2. Type “tc-sync” in the search", "4. Нажмите «▶ Открыть» ещё раз": "4. Press “▶ Open” again", "Звук: список входов недоступен": "Audio: input list unavailable", "Обновить список аудиоустройств": "Refresh the list of audio devices", "Обновление страницы не удалось": "Page update failed", "Остановить все клипы (BLACKOUT": "Stop all clips (BLACKOUT", "Старт клипа: слой L, колонка C": "Clip start: layer L, column C", "звук идёт в выход по умолчанию": "audio goes to the default output", "нет ни одной корректной строки": "no valid rows", "LTC пока не найден — слушаю «": "LTC not found yet — listening to “", "Адрес должен начинаться с «/»": "The address must start with “/”", "Выбрать OSC-команду из списка": "Choose an OSC command from the list", "Выход по умолчанию (системный": "Default output (system", "Не удалось открыть аудиовыход": "Couldn't open the audio output", "ищу в сети… (несколько секунд": "searching the network… (a few seconds", "🛠 Проверка: ошибок не найдено": "🛠 Check: no errors found", "Ctrl+Z — вернуть всё обратно": "Ctrl+Z — bring it all back", "Drop — Общий + Layer Opacity": "Drop — Master + Layer Opacity", "Intro — Разные колонки на ПК": "Intro — Different columns per PC", "больше никогда не наступит": "will never come again", "Внутренний таймкод запущен с": "Internal timecode started at", "Выберите пресет в трек-листе": "Select a cue in the cue list", "Запрос: выбрана ли колонка N": "Query: is column N selected", "Конкретная колонка (int 0..N": "Specific column (int 0..N", "Сервер включён (получает OSC": "Server enabled (receives OSC", "Установлена последняя версия": "You have the latest version", "кнопка версии в шапке мигает": "the version button in the header is blinking", "Внутренний таймкод на паузе": "Internal timecode paused", "Запретить изменения (Ctrl+L": "Lock editing (Ctrl+L", "Сдвиг срабатывания в кадрах": "Firing offset in frames", "Установить это время (Enter": "Set this time (Enter", "в файле нет списка пресетов": "the file has no cue list", "звук недоступен в этом окне": "audio isn't available in this window", "таймкод 30 кадров, non-drop": "30-frame timecode, non-drop", "Внутренний таймкод сброшен": "Internal timecode reset", "Дублируется имя сервера: «": "Duplicate server name: “", "Как разрешить в Касперском": "How to allow it in Kaspersky", "Настройки сервера Resolume": "Resolume server settings", "Он используется в пресетах": "It is used in cues", "Сброшено (Ctrl+Z — вернуть": "Reset (Ctrl+Z — bring back", "должен начинаться с «/»": "must start with “/”", "Выберите сервер в таблице": "Select a server in the table", "Выход работает, пока идёт": "Output works while the", "Добавить в пресеты старта": "Add to start points", "Порт Art-Net (обычно 6454": "Art-Net port (usually 6454", "Старт колонки N (все слои": "Column N start (all layers", "чтобы отредактировать его": "to edit it", "🛠 Проверка выявила ошибки": "🛠 Check found errors", "Art-Net: ошибка отправки": "Art-Net: send error", "Загрузить пресеты из CSV": "Load cues from CSV", "Звук есть, но это не LTC": "Sound present, but it's not LTC", "Клик — настройки сервера": "Click — server settings", "Нет активных получателей": "No active receivers", "Нет пресетов по таймкоду": "No timecode cues", "Сохранить проект (JSON": "Save project (JSON", "offset вне -500..500": "offset outside -500..500", "Авто — найти вход с LTC": "Auto — find the input with LTC", "Быстрый выбор — КОЛОНКА": "Quick pick — COLUMN", "Выгрузить пресеты в CSV": "Export cues to CSV", "Какой таймкод ведёт шоу": "Which timecode drives the show", "Обновить список выходов": "Refresh the output list", "Открыть проект из файла": "Open a project from a file", "Прозрачность композиции": "Composition opacity", "Сбросить всю программу?": "Reset the whole program?", "Скопировать диагностику": "Copy diagnostics", "Сохранить проект в файл": "Save the project to a file", "Частота кадров таймкода": "Timecode frame rate", "Что пробовала программа": "What the program tried", "нажмите, чтобы обновить": "click to update", "удаление пресета старта": "deleting a start point", "Вне диапазона (кадры 0": "Out of range (frames 0", "Выход Art-Net выключен": "Art-Net out off", "Запрос имени колонки N": "Query column N name", "Нет следующего пресета": "No next cue", "некорректный таймкод «": "invalid timecode “", "Сброс всей программы": "Reset the whole program", "Открыть проект (JSON": "Open project (JSON", "Экспорт пресетов CSV": "Export cues CSV", "Holdover (инерция LTC": "Holdover (LTC flywheel", "LTC найден на входе «": "LTC found on input “", "IP вне диапазона «": "IP out of range “", "Аудиовход не открылся": "Audio input didn't open", "Аудиовходы недоступны": "Audio inputs unavailable", "Выход Art-Net включён": "Art-Net out on", "Длительность перехода": "Transition duration", "До следующего пресета": "To next cue", "Доступна новая версия": "A new version is available", "Обновление не удалось": "Update failed", "Отправить эту команду": "Send this command", "Такой пресет уже есть": "This start point already exists", "непонятный интервал «": "unclear interval “", "▶ Запустить выбранный": "▶ Fire selected", "⚠ никогда не наступит": "⚠ will never come", "Импорт пресетов CSV": "Import cues CSV", "некорректный IP «": "invalid IP “", "порт вне 1..65535": "port outside 1..65535", "Аудиовход остановлен": "Audio input stopped", "Выход таймкода — LTC": "Timecode output — LTC", "Импортировано из CSV": "Imported from CSV", "Например: Stage PC 2": "E.g.: Stage PC 2", "Не удалось сохранить": "Couldn't save", "Нет команд для теста": "No commands to test", "Ошибка открытия JSON": "Error opening JSON", "Проверяю обновления…": "Checking for updates…", "Таймкод (HH:MM:SS:FF": "Timecode (HH:MM:SS:FF", "Экспортировано в CSV": "Exported to CSV", "добавление сервера «": "adding server “", "нет ни одной команды": "no commands", "Аудиовходов найдено": "Audio inputs found", "Время удержания, мс": "Hold time, ms", "Выбрать OSC-команду": "Choose an OSC command", "Мастер-прозрачность": "Master opacity", "Нет доступа к звуку": "No audio access", "Остановить всё (F12": "Stop everything (F12", "Проверить на ошибки": "Check for errors", "Прозрачность слоя L": "Layer L opacity", "Скорость композиции": "Composition speed", "Укажите имя ПК и IP": "Enter PC name and IP", "Формат: HH:MM:SS:FF": "Format: HH:MM:SS:FF", "изменение сервера «": "changing server “", "ничего не найдено в": "nothing found in", "✅ Ошибок не найдено": "✅ No errors found", "📋 Выбор OSC-команды": "📋 Choose an OSC command", "🔒 Show Lock ВКЛЮЧЁН": "🔒 Show Lock ON", "Ctrl+Y — повторить": "Ctrl+Y — redo", "OSC адрес / макрос": "OSC address / macro", "Resolume не найден": "Resolume not found", "Show Lock ВЫКЛЮЧЕН": "Show Lock OFF", "Внутренний таймкод": "Internal timecode", "Выход LTC выключен": "LTC out off", "Предыдущая колонка": "Previous column", "Прозрачность клипа": "Clip opacity", "Режим срабатывания": "Trigger mode", "Тест OSC отправлен": "OSC test sent", "выход по умолчанию": "default output", "двойной клик: весь": "double-click: all", "одинаковое условие": "same condition", "одинаковый таймкод": "same timecode", "только в программе": "program only", "удаление сервера «": "deleting server “", "🔍 Найти устройства": "🔍 Find devices", "Ctrl+Z — отменить": "Ctrl+Z — undo", "БУДЕТ СРАБАТЫВАТЬ": "WILL FIRE", "Вход по умолчанию": "Default input", "Выход LTC включён": "LTC out on", "Диагностика звука": "Audio diagnostics", "Ничего не найдено": "Nothing found", "Проверено адресов": "Addresses checked", "Следующая колонка": "Next column", "Тест (без статуса": "Test (no status", "Удалить выбранные": "Delete selected", "Укажите OSC-адрес": "Enter an OSC address", "пробел в адресе «": "space in address “", "📅 Дата и время ПК": "📅 PC date & time", "Ctrl+Z — вернуть": "Ctrl+Z — bring back", "Выбрано пресетов": "Cues selected", "Добавить команду": "Add command", "Каждые (ЧЧ:ММ:СС": "Every (HH:MM:SS", "Найдено Resolume": "Resolume found", "Нечего повторить": "Nothing to redo", "Основные команды": "Main commands", "Переместить ниже": "Move down", "Пустой OSC адрес": "Empty OSC address", "Свойства пресета": "Cue properties", "Свойства сервера": "Server properties", "Серверы Resolume": "Resolume servers", "Скопируйте текст": "Copy the text", "Удалить пресет «": "Delete cue “", "Удалить сервер «": "Delete server “", "неизвестный ПК «": "unknown PC “", "пустой OSC адрес": "empty OSC address", "редактирование «": "editing “", "ставлю полностью": "installing in full", "⚠ Найдено ошибок": "⚠ Errors found", "📡 Выход таймкода": "📡 Timecode output", "🔍 Найти Resolume": "🔍 Find Resolume", "Выберите пресет": "Select a cue", "Добавлен сервер": "Server added", "Доступна версия": "Version available", "Запрос selected": "Query selected", "Нечего отменить": "Nothing to undo", "Остановить клип": "Stop clip", "Очистить слой L": "Clear layer L", "Поиск устройств": "Device search", "Порядок изменён": "Order changed", "Предыдущий клип": "Previous clip", "Пресет добавлен": "Cue added", "Проект загружен": "Project loaded", "Проект сохранён": "Project saved", "Сбросить (любое": "Clear (any", "Сбросить (любой": "Clear (any", "Скачать ещё раз": "Download again", "Скачок таймкода": "Timecode jump", "Скорость слоя L": "Layer L speed", "Тишина на входе": "Silence on input", "Удалить команду": "Delete command", "адрес не указан": "no address", "найден Resolume": "Resolume found", "поиск не удался": "search failed", "пустое название": "empty name", "сброс программы": "program reset", "🕑 По времени ПК": "🕑 By PC clock", "FPS изменён на": "FPS changed to", "GitHub ответил": "GitHub replied", "на таймлайне": "on the timeline", "Каждую секунду": "Every second", "РУЧНОЙ ПОРЯДОК": "MANUAL ORDER", "Скорость клипа": "Clip speed", "Следующий клип": "Next clip", "Удалить сервер": "Delete server", "дублирование «": "duplicating “", "звуковой поток": "audio stream", "⏭ По окончанию": "⏭ After previous", "Auto выключен": "Auto off", "Bypass слоя L": "Layer L bypass", "Offset (кадры": "Offset (frames", "csv (пресетов": "csv (cues", "не открылся": "didn't open", "Время пресета": "Cue time", "Максимум: 255": "Maximum: 255", "Обновление до": "Update to", "Ошибка поиска": "Search error", "Подтверждение": "Confirmation", "Позиция клипа": "Clip position", "Поиск команды": "Search commands", "Порт 1..65535": "Port 1..65535", "Пресет старта": "Start point", "Редактировать": "Edit", "СЛЕДУЮЩИЙ РАЗ": "NEXT TIME", "Сервер удалён": "Server deleted", "Удалён сервер": "Server deleted", "на аудиовыход": "to audio output", "перемещение «": "moving “", "пресет старта": "start point", "↕ Сортировать": "↕ Sort", "⏱ Таймкод (TC": "⏱ Timecode (TC", "⚠ OSC не ушёл": "⚠ OSC not sent", "✓ Скопировано": "✓ Copied", "не найдена": "not found", "уже занято": "already taken", "Запрос имени": "Query name", "Нет пресетов": "No cues", "Новый пресет": "New cue", "Последний: #": "Last: #", "Тест команды": "Test command", "Тест пресета": "Test cue", "без названия": "untitled", "добавление «": "adding “", "ждёт ▶ Start": "waiting for ▶ Start", "кадр. · сеть": "fr. · network", "по окончанию": "after previous", "уже в списке": "already listed", "⚡ Тест всего": "⚡ Test all", "Solo слоя L": "Layer L solo", "Аудиовходов": "Audio inputs", "Дублировано": "Duplicated", "Дублировать": "Duplicate", "Команды OSC": "OSC commands", "Нет сигнала": "No signal", "Ошибка JSON": "JSON error", "Продолжить?": "Continue?", "Сортировать": "Sort", "Таймкод шоу": "Show timecode", "Таймлайн: «": "Timeline: “", "нет сигнала": "no signal", "перемещение": "moving", "📡 Ping всех": "📡 Ping all", "добавлен": "added", "Аудиовыход": "Audio output", "Внутренний": "Internal", "Копировать": "Copy", "Обновления": "Updates", "Ошибка CSV": "CSV error", "Перемещено": "Moved", "внутренний": "internal", "выключение": "turning off", "импорт CSV": "CSV import", "маска даты": "date mask", "на входе «": "on input “", "недоступно": "unavailable", "нет ответа": "no reply", "пустое имя": "empty name", "сортировка": "sorting", "укажите IP": "enter IP", "⚡ Тест OSC": "⚡ OSC test", "✎ Редактор": "✎ Editor", "＋ Добавить": "＋ Add", "🔁 Интервал": "🔁 Interval", "🛠 Проверка": "🛠 Check", "OSC адрес": "OSC address", "R (правый": "R (right", "LTC нет": "no LTC", "Аудиовход": "Audio input", "Выключить": "Turn off", "Выход LTC": "LTC out", "Запустить": "Fire", "Канал LTC": "LTC channel", "Отправить": "Send", "ПК / цель": "PC / target", "Повторено": "Redone", "Последний": "Last", "Сохранено": "Saved", "Трек-лист": "Cue list", "ближайшее": "nearest", "включение": "turning on", "добавлено": "added", "нет звука": "no audio", "пресетов?": "cues?", "программа": "program", "пропущено": "skipped", "сервера «": "server “", "скачиваю…": "downloading…", "удержание": "hold", "условие «": "condition “", "файл пуст": "file is empty", "■ Закрыть": "■ Close", "▶ Открыть": "▶ Open", "📋 Команда": "📋 Command", "IP адрес": "IP address", "L (левый": "L (left", "OSC порт": "OSC port", "открыт": "opened", "Вкл/Выкл": "On/Off", "Включить": "Turn on", "Время ПК": "PC time", "Значение": "Value", "Источник": "Source", "Куда (IP": "To (IP", "Название": "Name", "Обновить": "Update", "Ожидание": "Waiting", "Отменено": "Undone", "Пресет #": "Cue #", "Сбросить": "Reset", "Свойства": "Properties", "Сервер #": "Server #", "Сервер «": "Server “", "Таймлайн": "Timeline", "выключен": "off", "пресетов": "cues", "серверов": "servers", "скачиваю": "downloading", "удаление": "deleting", "≠ проект": "≠ project", "☰ Проект": "☰ Project", "＋ Пресет": "＋ Point", "🔁 каждые": "🔁 every", "каждые": "every", "Закрыть": "Close", "Колонка": "Column", "Пакетов": "Packets", "Понятно": "OK", "Попытка": "Attempt", "Секунды": "Seconds", "Серверы": "Servers", "Таймкод": "Timecode", "Удалено": "Deleted", "Удалить": "Delete", "Уровень": "Level", "Условие": "Condition", "Этот ПК": "This PC", "адрес «": "address “", "браузер": "browser", "найдено": "found", "пакетов": "packets", "Версии": "Version", "Версия": "Version", "Выбран": "Selected", "Импорт": "Import", "Имя ПК": "PC name", "Клип L": "Clip L", "Минуты": "Minutes", "Отмена": "Cancel", "Ошибка": "Error", "Пакеты": "Packets", "Пресет": "Cue", "Сервер": "Server", "Формат": "Format", "ничего": "nothing", "ошибка": "error", "строка": "row", "цель «": "target “", "◉ Эфир": "◉ Live", "● идёт": "● running", "🔍 Ищу…": "🔍 Searching…", "для": "for", "Время": "Time", "Входы": "Inputs", "Д.нед": "Weekday", "Имя «": "Name “", "Канал": "Channel", "Любой": "Any", "Месяц": "Month", "Позже": "Later", "У вас": "You have", "канал": "channel", "пауза": "paused", "через": "in", "⤓ Уст": "⤓ Set", "Дата": "Date", "День": "Day", "Звук": "Audio", "Знач": "Val", "Порт": "Port", "Сеть": "Network", "Слой": "Layer", "Тест": "Test", "Файл": "File", "Цель": "Target", "Часы": "Hours", "вход": "input", "сети": "network", "Вкл": "On", "Год": "Year", "Имя": "Name", "адр.": "addr.", "раз": "times", "Вс": "Sun", "Вт": "Tue", "Пн": "Mon", "Пт": "Fri", "Сб": "Sat", "Ср": "Wed", "Чт": "Thu", "Гц": "Hz", "мс": "ms", "к.": "ch.", "Удалить выбранные?": "Delete selected?", "Поиск устройств в сети": "Device search on the network", "Тяни, чтобы изменить порядок": "Drag to reorder", "этот компьютер": "this computer", "Клик — добавить этот адрес в Art-Net (повторный клик — убрать)": "Click — add this address to Art-Net (click again — remove)", "Удалить пресет": "Delete point", "отправить без отметки «последний»": "send without marking as “last”", "открытие": "opening", "пресет": "cue", "пресета": "cue", "пресеты": "cues", "Пресеты": "Cues", "Русский интерфейс": "Русский интерфейс"}</script>
+<script type="application/json" id="i18nEn">{"Тёмный пульт для синхронизации Resolume по таймкоду LTC и по часам ПК. Трек-лист пресетов с OSC-командами для нескольких серверов, отсчёт до следующего пресета, GO и BLACKOUT. Похоже на show control / cue list для видеосерверов": "Dark control desk for syncing Resolume to LTC timecode and the PC clock. Cue list with OSC commands for several servers, countdown to the next cue, GO and BLACKOUT. Show control / cue list for video servers", "На вход приходит звук, но LTC в нём не распознан: проверьте канал L / R / MONO, отключите «Улучшения звука» и шумоподавление у этого входа в Windows, уберите перегруз (уровень ниже −3 dB": "There is sound on the input, but no LTC in it: check channel L / R / MONO, turn off “Audio enhancements” and noise suppression for this input in Windows, avoid clipping (level below −3 dB", "таймкод (▶ Start); на паузе LTC молчит, а Art-Net отдаёт кадр паузы. Частота — как выбрана в шапке (24 / 25 / 29.97 / 30). Настройки сохраняются на этом компьютере": "timecode is running (▶ Start); when paused, LTC is silent and Art-Net sends the paused frame. Frame rate — as selected in the header (24 / 25 / 29.97 / 30). Settings are saved on this computer", "Удалятся все пресеты, серверы (останется Local Resolume 127.0.0.1:7000) и пресеты старта. FPS станет 25, внутренний таймкод — 00:00:00:00, приём LTC остановится": "All cues, servers (Local Resolume 127.0.0.1:7000 stays) and start points will be deleted. FPS becomes 25, internal timecode 00:00:00:00, LTC input stops", "Программа загрузит новую версию и перезапустит окно — несколько секунд. Касперский и другие антивирусы не попросят разрешение заново. Проект сохранится": "The program will download the new version and reload the window — a few seconds. Kaspersky and other antivirus software won't ask for permission again. Your project is kept", "Через заданное время после предыдущего срабатывания. Первый раз — после включения Auto или правки пресета; GO начинает отсчёт заново": "After the set time since the previous firing. First time — after Auto is turned on or the cue is edited; GO restarts the count", "Windows не смогла запустить вход. Чаще всего его блокирует Касперский: у программы нет цифровой подписи, и он не даёт ей микрофон": "Windows could not start the input. Most often Kaspersky blocks it: the program has no digital signature, so it is denied the microphone", "macOS не дала доступ: Системные настройки → Защита и безопасность → Конфиденциальность → Микрофон → включите Resolume TC Sync PRO": "macOS denied access: System Preferences → Security & Privacy → Privacy → Microphone → enable Resolume TC Sync PRO", "Windows не дала доступ: Параметры → Конфиденциальность и защита → Микрофон → включите доступ для классических приложений": "Windows denied access: Settings → Privacy & security → Microphone → allow desktop apps", "Если Касперского нет: вход может держать другая программа в монопольном режиме (LTC2OSC, Wire, DAW) или сбоит драйвер": "Without Kaspersky: another program may hold the input in exclusive mode (LTC2OSC, Wire, DAW), or the driver has failed", "Колесо мыши — масштаб · Shift+колесо — сдвиг · двойной клик — весь таймлайн · флажки можно тащить (с Shift — по кадру": "Mouse wheel — zoom · Shift+wheel — scroll · double-click — whole timeline · drag the flags (with Shift — frame by frame", "Клик — свойства · правая кнопка — меню · Ctrl+клик — добавить к выбору · Shift+клик — диапазон · тяни за # — порядок": "Click — properties · right-click — menu · Ctrl+click — add to selection · Shift+click — range · drag by # — reorder", "Если файл не скачался (в окне просмотра скачивание бывает заблокировано) — скопируйте текст и сохраните его вручную": "If the file didn't download (downloads can be blocked in the preview window), copy the text and save it manually", "В этом окне звук недоступен (например, внутри Claude). Откройте программу для Windows / Mac или страницу в Chrome": "Audio isn't available in this window (e.g. inside Claude). Open the Windows / Mac program or the page in Chrome", "На выбранном входе тишина: выберите в списке вход, куда подключён LTC, проверьте канал L / R / MONO и кабель": "Silence on the selected input: pick the input where LTC is connected, check channel L / R / MONO and the cable", "ТЕСТ OSC отправит /composition/columns/1/connect = 1 на ВСЕ включённые серверы — колонка 1 запустится в эфир": "OSC TEST will send /composition/columns/1/connect = 1 to ALL enabled servers — column 1 will go live", "Не найдено. Проверьте в Resolume: Настройки → Webserver (порт 8080) включён; компьютеры в одной сети": "Not found. In Resolume check: Preferences → Webserver (port 8080) is on; computers are on the same network", "Галочка — поле участвует в условии, без галочки — «любое» (**). Offset сервера применяется и здесь": "Checked — the field is part of the condition, unchecked — “any” (**). Server offset applies here too", "Программа скачает новую версию, установит её и перезапустится. Проект сохраните заранее (Save JSON": "The program will download the new version, install it and restart. Save your project first (Save JSON", "Art-Net работает только в программе для Windows / Mac — в браузере отправка по сети недоступна": "Art-Net works only in the Windows / Mac program — the browser can't send over the network", "Браузер не дал доступ к звуку: разрешите микрофон для этой страницы (значок в адресной строке": "The browser denied audio access: allow the microphone for this page (icon in the address bar", "браузер). Отправка OSC по сети, Ping и поиск Resolume работают в программе для Windows / Mac": "browser). Sending OSC over the network, Ping and Resolume search work in the Windows / Mac program", "OSC-порт новых серверов — 7000. В Resolume включите: Настройки → OSC → OSC Input, порт 7000": "OSC port for new servers — 7000. In Resolume enable: Preferences → OSC → OSC Input, port 7000", "Команды для него перестанут отправляться — такие пресеты будут подсвечены как ошибки": "Commands to it will no longer be sent — such cues will be highlighted as errors", "Поиск Resolume в сети доступен только в программе (браузер не умеет опрашивать сеть": "Network search for Resolume is available only in the program (a browser can't scan the network", "3. Правой кнопкой по каждой записи Resolume TC Sync PRO → Ограничения → Доверенные": "3. Right-click each Resolume TC Sync PRO entry → Restrictions → Trusted", "1. Безопасность → Предотвращение вторжений → Настройки → Управление приложениями": "1. Security → Host Intrusion Prevention → Settings → Manage applications", "Несколько адресов — через запятую. Широковещательный адрес (…255) — всем в сети": "Several addresses — comma-separated. Broadcast address (…255) — everyone on the network", "Система не смогла запустить вход: он занят другой программой или сбой драйвера": "The system couldn't start the input: it is busy in another program or the driver failed", "Выход LTC: звук не запустился — откройте «📡 Выход таймкода» и включите заново": "LTC out: audio didn't start — open “📡 Timecode output” and turn it on again", "Offset: отрицательное — раньше, положительное — позже (в кадрах текущего FPS": "Offset: negative — earlier, positive — later (in frames of the current FPS", "GO: нет пресетов для запуска (Reset таймкода сбрасывает запущенные через GO": "GO: no cues to fire (a timecode Reset clears cues fired with GO", "Ползунок: тащите, чтобы двигать видимый участок; клик — перейти в это место": "Scroll bar: drag to move the visible part; click — jump there", "Перетащите, чтобы сдвинуть время (по секундам); с Shift — точно, по кадру": "Drag to move the time (by seconds); with Shift — precisely, frame by frame", "Новая версия скачается и откроется — перетащите программу в «Программы»": "The new version will download and open — drag the program into “Applications”", "Клик — поставить время, двойной клик — поставить и Start, × — удалить": "Click — set the time, double-click — set and Start, × — delete", "Новая версия открыта в Finder — перетащите её в «Программы» с заменой": "The new version is open in Finder — drag it into “Applications” and replace", "Разные ПК": "Different PCs", "Время старта внутреннего таймкода (HH:MM:SS:FF), Enter — установить": "Internal timecode start time (HH:MM:SS:FF), Enter — set", "Ровно по часам компьютера: каждые 00:05:00 — в 10:00, 10:05, 10:10…": "Exactly by the computer clock: every 00:05:00 — at 10:00, 10:05, 10:10…", "световые пульты, медиасерверы, Resolume — всё, что отвечает в сети": "lighting consoles, media servers, Resolume — anything that answers on the network", "Поиск Resolume в локальной сети (веб-сервер Resolume, порт 8080)…": "Searching for Resolume on the local network (Resolume webserver, port 8080)…", "Этот браузер не умеет выбирать аудиовыход — звук идёт в системный": "This browser can't choose an audio output — sound goes to the system default", "Команда вставлена": "Command inserted", "После обновления программы новую версию нужно отметить так же": "After a program update, mark the new version the same way", "внутренний таймкод → LTC и Art-Net, по отдельности или вместе": "internal timecode → LTC and Art-Net, separately or together", "Переместить выше": "Move up", "Отдавать внутренний таймкод на аудиовыход (LTC) и в Art-Net": "Send the internal timecode to an audio output (LTC) and to Art-Net", "Пресеты срабатывают сами по таймкоду, времени и интервалу": "Cues fire automatically by timecode, time and interval", "Эфир — только пульт и трек-лист; Редактор — с инспектором": "Live — desk and cue list only; Editor — with the inspector", ". Если LTC придёт на другой вход, выберите его в списке": ". If LTC arrives on another input, pick it in the list", "Если LTC придёт на другой вход, выберите его в списке": "If LTC arrives on another input, pick it in the list", "(нужно ЧЧ:ММ:СС, например 00:05:00 или 00:05:00 clock": "(need HH:MM:SS, e.g. 00:05:00 or 00:05:00 clock", "нужно ЧЧ:ММ:СС, например 00:05:00 или 00:05:00 clock": "need HH:MM:SS, e.g. 00:05:00 or 00:05:00 clock", "пустая маска даты/времени (срабатывал бы каждую секунду": "empty date/time mask (would fire every second", "Удерживать таймкод при кратковременной пропаже сигнала": "Hold the timecode during short signal dropouts", "в адресе остался шаблон {N}/{L}/{C} — подставьте номер": "the address still has a {N}/{L}/{C} placeholder — put a number in", "Поиск в сети работает в программе для Windows / Mac": "Network search works in the Windows / Mac program", "готов. OSC уходит по сети, LTC — со звукового входа": "ready. OSC goes over the network, LTC comes from the audio input", "Пресеты старта: «＋ Пресет» сохраняет время из поля": "Start points: “＋ Point” saves the time from the field", "загружена новая версия программы, оболочка прежняя": "the new program version is loaded, same shell", "composition/layers/{слой}/clips/{колонка}/connect": "composition/layers/{layer}/clips/{column}/connect", "Вход не найден: нажмите 🔄 и выберите вход заново": "Input not found: press 🔄 and choose the input again", "Сейчас идёт таймкод — лучше обновиться после шоу": "Timecode is running — better update after the show", "Изменения применяются сразу · Ctrl+Z — отменить": "Changes apply immediately · Ctrl+Z — undo", "Открыт DMG — перетащите программу в «Программы»": "DMG opened — drag the program into “Applications”", "введите время ЧЧ:ММ:СС (от 00:00:01 до 24:00:00": "enter time HH:MM:SS (from 00:00:01 to 24:00:00", "Например: column, connect, opacity, disconnect": "E.g.: column, connect, opacity, disconnect", "Сортировано: сначала таймкод, затем дата/время": "Sorted: timecode first, then date/time", "Сбросить всю программу к начальному состоянию": "Reset the whole program to its initial state", "2.255.255.255 или 192.168.1.20, 192.168.1.21": "2.255.255.255 or 192.168.1.20, 192.168.1.21", "Версия — нажмите, чтобы проверить обновления": "Version — click to check for updates", "Ping работает в программе для Windows / Mac": "Ping works in the Windows / Mac program", "Выход таймкода: LTC на аудиовыход и Art-Net": "Timecode output: LTC to an audio output and Art-Net", "Диагностика скопирована — вставьте её в чат": "Diagnostics copied — paste them into the chat", "Новая версия загружена — перезапускаю окно…": "New version loaded — reloading the window…", "Прошло от предыдущего пресета до следующего": "Elapsed from the previous cue to the next", "Срабатывает каждые N секунд / минут / часов": "Fires every N seconds / minutes / hours", "⟲ Программа сброшена к начальному состоянию": "⟲ Program reset to its initial state", "Клик — свойства ниже, правая кнопка — меню": "Click — properties below, right-click — menu", "Ничего не отправлять — только запись в лог": "Send nothing — only write to the log", "Откроется страница загрузки новой версии": "The download page for the new version will open", "Поиск LTC…": "Finding LTC…", "Восстановлен последний проект: пресетов": "Last project restored: cues", "Таймкод по LTC: выберите источник «LTC»": "Timecode from LTC: choose the “LTC” source", "Устанавливаю, программа перезапустится…": "Installing, the program will restart…", "нужна новая оболочка — ставлю полностью": "needs a new shell — installing in full", "Запускать пресеты и во время удержания": "Fire cues during hold too", "Звуковой вход, на который приходит LTC": "Audio input that receives LTC", "система не дала разрешение на микрофон": "the system denied microphone permission", "проверьте сеть или введите IP вручную": "check the network or enter the IP manually", "Быстрый выбор — КЛИП (Слой × Колонка": "Quick pick — CLIP (Layer × Column", "Открыть / закрыть звуковой вход (LTC": "Open / close the audio input (LTC", "Все найденные Resolume уже в списке": "All found Resolume servers are already in the list", "нажмите, чтобы проверить обновления": "click to check for updates", "⚠ Пресетов с неверным таймкодом для": "⚠ Cues with invalid timecode for", "Выход LTC: не удалось открыть звук": "LTC out: couldn't open audio", "Звук: доступ ко входу по умолчанию": "Audio: access to the default input", "пропущенные пресеты не запускаются": "missed cues are not fired", "Вставить /columns/.../connect = 1": "Insert /columns/.../connect = 1", "Запустить следующий пресет (Space": "Fire the next cue (Space", "правая кнопка: действия с группой": "right-click: group actions", "📡 Выход таймкода (LTC / Art-Net)…": "📡 Timecode output (LTC / Art-Net)…", "Выход LTC: аудиовыход недоступен": "LTC out: audio output unavailable", "🔒 Show Lock: изменения запрещены": "🔒 Show Lock: editing is locked", "Вставить /clips/.../connect = 1": "Insert /clips/.../connect = 1", "Не удалось проверить обновления": "Couldn't check for updates", "клик по строке — добавить адрес": "click a row to add its address", "2. В поиске наберите «tc-sync»": "2. Type “tc-sync” in the search", "4. Нажмите «▶ Открыть» ещё раз": "4. Press “▶ Open” again", "Звук: список входов недоступен": "Audio: input list unavailable", "Обновить список аудиоустройств": "Refresh the list of audio devices", "Обновление страницы не удалось": "Page update failed", "Остановить все клипы (BLACKOUT": "Stop all clips (BLACKOUT", "Старт клипа: слой L, колонка C": "Clip start: layer L, column C", "звук идёт в выход по умолчанию": "audio goes to the default output", "нет ни одной корректной строки": "no valid rows", "LTC пока не найден — слушаю «": "LTC not found yet — listening to “", "Адрес должен начинаться с «/»": "The address must start with “/”", "Выбрать OSC-команду из списка": "Choose an OSC command from the list", "Выход по умолчанию (системный": "Default output (system", "Не удалось открыть аудиовыход": "Couldn't open the audio output", "ищу в сети… (несколько секунд": "searching the network… (a few seconds", "🛠 Проверка: ошибок не найдено": "🛠 Check: no errors found", "Ctrl+Z — вернуть всё обратно": "Ctrl+Z — bring it all back", "Drop — Общий + Layer Opacity": "Drop — Master + Layer Opacity", "Intro — Разные колонки на ПК": "Intro — Different columns per PC", "больше никогда не наступит": "will never come again", "Внутренний таймкод запущен с": "Internal timecode started at", "Выберите пресет в трек-листе": "Select a cue in the cue list", "Запрос: выбрана ли колонка N": "Query: is column N selected", "Конкретная колонка (int 0..N": "Specific column (int 0..N", "Сервер включён (получает OSC": "Server enabled (receives OSC", "Установлена последняя версия": "You have the latest version", "кнопка версии в шапке мигает": "the version button in the header is blinking", "Внутренний таймкод на паузе": "Internal timecode paused", "Запретить изменения (Ctrl+L": "Lock editing (Ctrl+L", "Сдвиг срабатывания в кадрах": "Firing offset in frames", "Установить это время (Enter": "Set this time (Enter", "в файле нет списка пресетов": "the file has no cue list", "звук недоступен в этом окне": "audio isn't available in this window", "таймкод 30 кадров, non-drop": "30-frame timecode, non-drop", "Внутренний таймкод сброшен": "Internal timecode reset", "Дублируется имя сервера: «": "Duplicate server name: “", "Как разрешить в Касперском": "How to allow it in Kaspersky", "Настройки сервера Resolume": "Resolume server settings", "Он используется в пресетах": "It is used in cues", "Сброшено (Ctrl+Z — вернуть": "Reset (Ctrl+Z — bring back", "должен начинаться с «/»": "must start with “/”", "Выберите сервер в таблице": "Select a server in the table", "Выход работает, пока идёт": "Output works while the", "Добавить в пресеты старта": "Add to start points", "Порт Art-Net (обычно 6454": "Art-Net port (usually 6454", "Старт колонки N (все слои": "Column N start (all layers", "чтобы отредактировать его": "to edit it", "🛠 Проверка выявила ошибки": "🛠 Check found errors", "Art-Net: ошибка отправки": "Art-Net: send error", "Загрузить пресеты из CSV": "Load cues from CSV", "Звук есть, но это не LTC": "Sound present, but it's not LTC", "Клик — настройки сервера": "Click — server settings", "Нет активных получателей": "No active receivers", "Нет пресетов по таймкоду": "No timecode cues", "Сохранить проект (JSON": "Save project (JSON", "offset вне -500..500": "offset outside -500..500", "Авто — найти вход с LTC": "Auto — find the input with LTC", "Быстрый выбор — КОЛОНКА": "Quick pick — COLUMN", "Выгрузить пресеты в CSV": "Export cues to CSV", "Какой таймкод ведёт шоу": "Which timecode drives the show", "Обновить список выходов": "Refresh the output list", "Открыть проект из файла": "Open a project from a file", "Прозрачность композиции": "Composition opacity", "Сбросить всю программу?": "Reset the whole program?", "Скопировать диагностику": "Copy diagnostics", "Сохранить проект в файл": "Save the project to a file", "Частота кадров таймкода": "Timecode frame rate", "Что пробовала программа": "What the program tried", "нажмите, чтобы обновить": "click to update", "удаление пресета старта": "deleting a start point", "Вне диапазона (кадры 0": "Out of range (frames 0", "Выход Art-Net выключен": "Art-Net out off", "Запрос имени колонки N": "Query column N name", "Нет следующего пресета": "No next cue", "некорректный таймкод «": "invalid timecode “", "Сброс всей программы": "Reset the whole program", "Открыть проект (JSON": "Open project (JSON", "Экспорт пресетов CSV": "Export cues CSV", "Holdover (инерция LTC": "Holdover (LTC flywheel", "LTC найден на входе «": "LTC found on input “", "IP вне диапазона «": "IP out of range “", "Аудиовход не открылся": "Audio input didn't open", "Аудиовходы недоступны": "Audio inputs unavailable", "Выход Art-Net включён": "Art-Net out on", "Длительность перехода": "Transition duration", "До следующего пресета": "To next cue", "Доступна новая версия": "A new version is available", "Обновление не удалось": "Update failed", "Отправить эту команду": "Send this command", "Такой пресет уже есть": "This start point already exists", "непонятный интервал «": "unclear interval “", "▶ Запустить выбранный": "▶ Fire selected", "⚠ никогда не наступит": "⚠ will never come", "Импорт пресетов CSV": "Import cues CSV", "некорректный IP «": "invalid IP “", "порт вне 1..65535": "port outside 1..65535", "Аудиовход остановлен": "Audio input stopped", "Выход таймкода — LTC": "Timecode output — LTC", "Импортировано из CSV": "Imported from CSV", "Например: Stage PC 2": "E.g.: Stage PC 2", "Не удалось сохранить": "Couldn't save", "Нет команд для теста": "No commands to test", "Ошибка открытия JSON": "Error opening JSON", "Проверяю обновления…": "Checking for updates…", "Таймкод (HH:MM:SS:FF": "Timecode (HH:MM:SS:FF", "Экспортировано в CSV": "Exported to CSV", "добавление сервера «": "adding server “", "нет ни одной команды": "no commands", "Аудиовходов найдено": "Audio inputs found", "Время удержания, мс": "Hold time, ms", "Выбрать OSC-команду": "Choose an OSC command", "Мастер-прозрачность": "Master opacity", "Нет доступа к звуку": "No audio access", "Остановить всё (F12": "Stop everything (F12", "Проверить на ошибки": "Check for errors", "Прозрачность слоя L": "Layer L opacity", "Скорость композиции": "Composition speed", "Укажите имя ПК и IP": "Enter PC name and IP", "Формат: HH:MM:SS:FF": "Format: HH:MM:SS:FF", "изменение сервера «": "changing server “", "ничего не найдено в": "nothing found in", "✅ Ошибок не найдено": "✅ No errors found", "📋 Выбор OSC-команды": "📋 Choose an OSC command", "🔒 Show Lock ВКЛЮЧЁН": "🔒 Show Lock ON", "Ctrl+Y — повторить": "Ctrl+Y — redo", "OSC адрес / макрос": "OSC address / macro", "Resolume не найден": "Resolume not found", "Show Lock ВЫКЛЮЧЕН": "Show Lock OFF", "Внутренний таймкод": "Internal timecode", "Выход LTC выключен": "LTC out off", "Предыдущая колонка": "Previous column", "Прозрачность клипа": "Clip opacity", "Режим срабатывания": "Trigger mode", "Тест OSC отправлен": "OSC test sent", "выход по умолчанию": "default output", "двойной клик: весь": "double-click: all", "одинаковое условие": "same condition", "одинаковый таймкод": "same timecode", "только в программе": "program only", "удаление сервера «": "deleting server “", "🔍 Найти устройства": "🔍 Find devices", "Ctrl+Z — отменить": "Ctrl+Z — undo", "БУДЕТ СРАБАТЫВАТЬ": "WILL FIRE", "Вход по умолчанию": "Default input", "Выход LTC включён": "LTC out on", "Диагностика звука": "Audio diagnostics", "Ничего не найдено": "Nothing found", "Проверено адресов": "Addresses checked", "Следующая колонка": "Next column", "Тест (без статуса": "Test (no status", "Удалить выбранные": "Delete selected", "Укажите OSC-адрес": "Enter an OSC address", "пробел в адресе «": "space in address “", "📅 Дата и время ПК": "📅 PC date & time", "Ctrl+Z — вернуть": "Ctrl+Z — bring back", "Выбрано пресетов": "Cues selected", "Добавить команду": "Add command", "Каждые (ЧЧ:ММ:СС": "Every (HH:MM:SS", "Найдено Resolume": "Resolume found", "Нечего повторить": "Nothing to redo", "Основные команды": "Main commands", "Переместить ниже": "Move down", "Пустой OSC адрес": "Empty OSC address", "Свойства пресета": "Cue properties", "Свойства сервера": "Server properties", "Серверы Resolume": "Resolume servers", "Скопируйте текст": "Copy the text", "Удалить пресет «": "Delete cue “", "Удалить сервер «": "Delete server “", "неизвестный ПК «": "unknown PC “", "пустой OSC адрес": "empty OSC address", "редактирование «": "editing “", "ставлю полностью": "installing in full", "⚠ Найдено ошибок": "⚠ Errors found", "📡 Выход таймкода": "📡 Timecode output", "🔍 Найти Resolume": "🔍 Find Resolume", "Выберите пресет": "Select a cue", "Добавлен сервер": "Server added", "Доступна версия": "Version available", "Запрос selected": "Query selected", "Нечего отменить": "Nothing to undo", "Остановить клип": "Stop clip", "Очистить слой L": "Clear layer L", "Поиск устройств": "Device search", "Порядок изменён": "Order changed", "Предыдущий клип": "Previous clip", "Пресет добавлен": "Cue added", "Проект загружен": "Project loaded", "Проект сохранён": "Project saved", "Сбросить (любое": "Clear (any", "Сбросить (любой": "Clear (any", "Скачать ещё раз": "Download again", "Скачок таймкода": "Timecode jump", "Скорость слоя L": "Layer L speed", "Тишина на входе": "Silence on input", "Удалить команду": "Delete command", "адрес не указан": "no address", "найден Resolume": "Resolume found", "поиск не удался": "search failed", "пустое название": "empty name", "сброс программы": "program reset", "🕑 По времени ПК": "🕑 By PC clock", "FPS изменён на": "FPS changed to", "GitHub ответил": "GitHub replied", "на таймлайне": "on the timeline", "Каждую секунду": "Every second", "РУЧНОЙ ПОРЯДОК": "MANUAL ORDER", "Скорость клипа": "Clip speed", "Следующий клип": "Next clip", "Удалить сервер": "Delete server", "дублирование «": "duplicating “", "звуковой поток": "audio stream", "⏭ По окончанию": "⏭ After previous", "Auto выключен": "Auto off", "Bypass слоя L": "Layer L bypass", "Offset (кадры": "Offset (frames", "csv (пресетов": "csv (cues", "не открылся": "didn't open", "Время пресета": "Cue time", "Максимум: 255": "Maximum: 255", "Обновление до": "Update to", "Ошибка поиска": "Search error", "Подтверждение": "Confirmation", "Позиция клипа": "Clip position", "Поиск команды": "Search commands", "Порт 1..65535": "Port 1..65535", "Пресет старта": "Start point", "Редактировать": "Edit", "СЛЕДУЮЩИЙ РАЗ": "NEXT TIME", "Сервер удалён": "Server deleted", "Удалён сервер": "Server deleted", "на аудиовыход": "to audio output", "перемещение «": "moving “", "пресет старта": "start point", "↕ Сортировать": "↕ Sort", "⏱ Таймкод (TC": "⏱ Timecode (TC", "⚠ OSC не ушёл": "⚠ OSC not sent", "✓ Скопировано": "✓ Copied", "не найдена": "not found", "уже занято": "already taken", "Запрос имени": "Query name", "Нет пресетов": "No cues", "Новый пресет": "New cue", "Последний: #": "Last: #", "Тест команды": "Test command", "Тест пресета": "Test cue", "без названия": "untitled", "добавление «": "adding “", "ждёт ▶ Start": "waiting for ▶ Start", "кадр. · сеть": "fr. · network", "по окончанию": "after previous", "уже в списке": "already listed", "⚡ Тест всего": "⚡ Test all", "Solo слоя L": "Layer L solo", "Аудиовходов": "Audio inputs", "Дублировано": "Duplicated", "Дублировать": "Duplicate", "Команды OSC": "OSC commands", "Нет сигнала": "No signal", "Ошибка JSON": "JSON error", "Продолжить?": "Continue?", "Сортировать": "Sort", "Таймкод шоу": "Show timecode", "Таймлайн: «": "Timeline: “", "нет сигнала": "no signal", "перемещение": "moving", "📡 Ping всех": "📡 Ping all", "добавлен": "added", "Аудиовыход": "Audio output", "Внутренний": "Internal", "Копировать": "Copy", "Обновления": "Updates", "Ошибка CSV": "CSV error", "Перемещено": "Moved", "внутренний": "internal", "выключение": "turning off", "импорт CSV": "CSV import", "маска даты": "date mask", "на входе «": "on input “", "недоступно": "unavailable", "нет ответа": "no reply", "пустое имя": "empty name", "сортировка": "sorting", "укажите IP": "enter IP", "⚡ Тест OSC": "⚡ OSC test", "✎ Редактор": "✎ Editor", "＋ Добавить": "＋ Add", "🔁 Интервал": "🔁 Interval", "🛠 Проверка": "🛠 Check", "OSC адрес": "OSC address", "R (правый": "R (right", "LTC нет": "no LTC", "Аудиовход": "Audio input", "Выключить": "Turn off", "Выход LTC": "LTC out", "Запустить": "Fire", "Канал LTC": "LTC channel", "Отправить": "Send", "ПК / цель": "PC / target", "Повторено": "Redone", "Последний": "Last", "Сохранено": "Saved", "Трек-лист": "Cue list", "ближайшее": "nearest", "включение": "turning on", "добавлено": "added", "нет звука": "no audio", "пресетов?": "cues?", "программа": "program", "пропущено": "skipped", "сервера «": "server “", "скачиваю…": "downloading…", "удержание": "hold", "условие «": "condition “", "файл пуст": "file is empty", "■ Закрыть": "■ Close", "▶ Открыть": "▶ Open", "📋 Команда": "📋 Command", "IP адрес": "IP address", "L (левый": "L (left", "OSC порт": "OSC port", "открыт": "opened", "Вкл/Выкл": "On/Off", "Включить": "Turn on", "Время ПК": "PC time", "Значение": "Value", "Источник": "Source", "Куда (IP": "To (IP", "Название": "Name", "Обновить": "Update", "Ожидание": "Waiting", "Отменено": "Undone", "Пресет #": "Cue #", "Сбросить": "Reset", "Свойства": "Properties", "Сервер #": "Server #", "Сервер «": "Server “", "Таймлайн": "Timeline", "выключен": "off", "пресетов": "cues", "серверов": "servers", "скачиваю": "downloading", "удаление": "deleting", "≠ проект": "≠ project", "☰ Проект": "☰ Project", "＋ Пресет": "＋ Point", "🔁 каждые": "🔁 every", "каждые": "every", "Закрыть": "Close", "Колонка": "Column", "Пакетов": "Packets", "Понятно": "OK", "Попытка": "Attempt", "Секунды": "Seconds", "Серверы": "Servers", "Таймкод": "Timecode", "Удалено": "Deleted", "Удалить": "Delete", "Уровень": "Level", "Условие": "Condition", "Этот ПК": "This PC", "адрес «": "address “", "браузер": "browser", "найдено": "found", "пакетов": "packets", "Версии": "Version", "Версия": "Version", "Выбран": "Selected", "Импорт": "Import", "Имя ПК": "PC name", "Клип L": "Clip L", "Минуты": "Minutes", "Отмена": "Cancel", "Ошибка": "Error", "Пакеты": "Packets", "Пресет": "Cue", "Сервер": "Server", "Формат": "Format", "ничего": "nothing", "ошибка": "error", "строка": "row", "цель «": "target “", "◉ Эфир": "◉ Live", "● идёт": "● running", "🔍 Ищу…": "🔍 Searching…", "для": "for", "Время": "Time", "Входы": "Inputs", "Д.нед": "Weekday", "Имя «": "Name “", "Канал": "Channel", "Любой": "Any", "Месяц": "Month", "Позже": "Later", "У вас": "You have", "канал": "channel", "пауза": "paused", "через": "in", "⤓ Уст": "⤓ Set", "Дата": "Date", "День": "Day", "Звук": "Audio", "Знач": "Val", "Порт": "Port", "Сеть": "Network", "Слой": "Layer", "Тест": "Test", "Файл": "File", "Цель": "Target", "Часы": "Hours", "вход": "input", "сети": "network", "Вкл": "On", "Год": "Year", "Имя": "Name", "адр.": "addr.", "раз": "times", "Вс": "Sun", "Вт": "Tue", "Пн": "Mon", "Пт": "Fri", "Сб": "Sat", "Ср": "Wed", "Чт": "Thu", "Гц": "Hz", "мс": "ms", "к.": "ch.", "Удалить выбранные?": "Delete selected?", "Поиск устройств в сети": "Device search on the network", "Тяни, чтобы изменить порядок": "Drag to reorder", "этот компьютер": "this computer", "Клик — добавить этот адрес в Art-Net (повторный клик — убрать)": "Click — add this address to Art-Net (click again — remove)", "Удалить пресет": "Delete point", "отправить без отметки «последний»": "send without marking as “last”", "открытие": "opening", "пресет": "cue", "пресета": "cue", "пресеты": "cues", "Пресеты": "Cues", "Русский интерфейс": "Русский интерфейс", "🧰 Макросы — массовые правки": "🧰 Macros — bulk edits", "🧰 Макросы": "🧰 Macros", "Макросы для выбранных": "Macros for selected", "Макросы…": "Macros…", "сразу для многих пресетов · сначала предпросмотр, Ctrl+Z — отменить всё": "for many cues at once · preview first, Ctrl+Z — undo it all", "Какие пресеты": "Which cues", "Выбранные": "Selected", "По номерам": "By number", "Что сделать": "What to do", "⇆ Колонки ±": "⇆ Columns ±", "⏱ Время ±": "⏱ Time ±", "🔎 Найти / заменить": "🔎 Find / replace", "🎯 ПК и значение": "🎯 PC and value", "Сдвинуть номер на": "Shift the number by", "начиная с колонки": "starting from column", "начиная со слоя": "starting from layer", "колонки с меньшими номерами не трогаются": "columns with lower numbers are left alone", "колонка клипа": "clip column", "Сдвинуть таймкод": "Shift timecode", "＋ позже": "＋ later", "− раньше": "− earlier", "Только пресеты по таймкоду; пресеты «Дата и время ПК» и «Интервал» не меняются.": "Timecode cues only; “PC date and time” and “Interval” cues are not changed.", "Найти в OSC-адресах": "Find in OSC addresses", "Заменить на": "Replace with", "например /video/opacity": "e.g. /video/opacity", "пусто — удалить найденное": "empty — delete what was found", "Цель (ПК) всех команд": "Target (PC) of all commands", "Значение всех команд": "Value of all commands", "не менять": "don't change", "например 1, 0, 0.5 · пусто — не менять": "e.g. 1, 0, 0.5 · empty — don't change", "Предпросмотр": "Preview", "Применить к": "Apply to", "Применить": "Apply", "Нет выбранных пресетов — выберите их в трек-листе (Ctrl / Shift + клик) или укажите номера": "No cues selected — select them in the cue list (Ctrl / Shift + click) or enter numbers", "Укажите номера пресетов, например 3-10, 12": "Enter cue numbers, e.g. 3-10, 12", "пресет(ах) менять нечего — проверьте параметры": "cue(s) have nothing to change — check the settings", "Пресетов:": "Cues:", "изменится:": "will change:", "пропущено с ошибкой:": "skipped with error:", "номер стал бы меньше 1": "the number would go below 1", "время стало бы меньше 00:00:00:00": "time would go below 00:00:00:00", "адрес стал бы пустым": "the address would become empty", "Изменено пресетов:": "Cues changed:", "🧰 Макрос —": "🧰 Macro —", "изменено пресетов": "cues changed", "сдвиг колонок": "column shift", "сдвиг времени": "time shift", "найти и заменить": "find and replace", "цель и значение": "target and value", "Все (": "All (", "макрос:": "macro:", "Откуда приходит внешний таймкод: звуковой вход (LTC) или сеть (Art-Net)": "Where the external timecode comes from: an audio input (LTC) or the network (Art-Net)", "Начать / остановить приём таймкода по Art-Net (UDP 6454)": "Start / stop receiving timecode over Art-Net (UDP 6454)", "Art-Net недоступен": "Art-Net unavailable", "Приём таймкода по Art-Net есть в новой версии программы — нажмите кнопку версии в шапке и обновитесь.": "Receiving timecode over Art-Net needs the new program version — click the version button in the header and update.", "Приём Art-Net работает только в программе для Windows / Mac — браузер не умеет слушать сеть.": "Art-Net input works only in the Windows / Mac program — a browser can't listen to the network.", "Art-Net: таймкод приходит от": "Art-Net: timecode is coming from", "Приём Art-Net не запустился": "Art-Net input didn't start", "Порт UDP 6454 не открылся": "UDP port 6454 didn't open", "Его может занимать другая программа на этом компьютере в монопольном режиме. Закройте её или запустите приём в ней на другом компьютере.": "Another program on this computer may hold it exclusively. Close it or receive there on another computer.", "Art-Net: слушаю таймкод на UDP-порту 6454 (все сетевые карты).": "Art-Net: listening for timecode on UDP port 6454 (all network cards).", "🌐 Art-Net — таймкод по сети (UDP 6454)": "🌐 Art-Net — timecode over the network (UDP 6454)", " · нужна новая версия": " · needs the new version", " · только в программе": " · program only", "Таймкод по Art-Net: выберите источник «Art-Net»": "Timecode over Art-Net: choose the “Art-Net” source", "Приём Art-Net остановлен.": "Art-Net input stopped.", "Holdover (инерция": "Holdover (flywheel", "Жду Art-Net…": "Waiting for Art-Net…", "Слушаю UDP 6454. Включите на пульте / медиасервере выдачу Art-Net Timecode на этот компьютер или широковещательно (2.255.255.255 / 255.255.255.255).": "Listening on UDP 6454. On the console / media server enable Art-Net Timecode output to this computer or broadcast (2.255.255.255 / 255.255.255.255).", "пак/с": "pkt/s", "Art-Net приём:": "Art-Net input:", "Art-Net от": "Art-Net from", "▦ Клип ±": "▦ Clip ±", "по колонкам на": "by columns:", "по слоям на": "by layers:", "меняется клип": "changes the clip", "— по колонке, по слою или по обоим сразу": "— by column, by layer or both at once", "Прозрачность, эффекты и другие адреса /composition/layers/L/… без клипа": "Opacity, effects and other /composition/layers/L/… addresses without a clip", "при сдвиге слоёв — и остальные адреса слоя": "when shifting layers — other layer addresses too", "для вставленной в Resolume колонки": "for a column inserted in Resolume", "сдвиг клипов": "clip shift", "С пресета № … до конца": "From cue # … to the end", "например 3-10, 12 или 5-": "e.g. 3-10, 12 or 5-", "Номер из колонки «#» трек-листа: этот пресет и все после него": "Number from the “#” column of the cue list: this cue and all after it", "Номера из колонки «#» трек-листа: через запятую, диапазоны через дефис; «5-» — с 5-го до конца": "Numbers from the “#” column of the cue list: comma-separated, ranges with a hyphen; “5-” — from the 5th to the end", "Макросы — массовые правки: сдвиг колонок и клипов, сдвиг времени, найти и заменить, цель и значение — сразу для многих пресетов": "Macros — bulk edits: shift columns and clips, shift time, find and replace, target and value — for many cues at once", "Esc — закрыть · Ctrl+Enter — применить": "Esc — close · Ctrl+Enter — apply", "✓ все": "✓ all", "✕ ни одного": "✕ none", "клик по строке — исключить / вернуть пресет": "click a row — exclude / include the cue", "исключено:": "excluded:", "с ошибкой:": "with errors:"}</script>
 
 <script type="text/plain" id="ltcGenCore">
 /* Общее ядро: работает и на странице, и внутри AudioWorklet */
@@ -1097,7 +1203,7 @@ class Gen{
 
 <script>
 const APP_NAME = "Resolume_TC_Sync_PRO";
-const APP_VERSION = "5.1.1";
+const APP_VERSION = "5.2.0";
 const APP_REPO = "slavahoh1976-ops/tc-sync";
 // Настольная версия (Windows / Mac): оболочка даёт мост TC_NATIVE — OSC по UDP, ping, поиск Resolume, сохранение, обновление
 const NATIVE = !!window.TC_NATIVE;
@@ -2150,10 +2256,222 @@ function openCueContextMenu(x, y, c){
     {icon:"↑", label:"Переместить выше", disabled: locked || idx <= 0, action:()=> moveCue(c, -1)},
     {icon:"↓", label:"Переместить ниже", disabled: locked || idx >= state.cues.length-1, action:()=> moveCue(c, +1)},
     {icon:"↕", label:"Сортировать", disabled: locked, action:()=> sortByTc()},
+    {icon:"🧰", label: multi ? `Макросы для выбранных (${selected.size})…` : "Макросы…", disabled: locked, action:()=> bkOpen()},
     {sep:true},
     {icon:"🗑", label: multi ? `Удалить выбранные (${selected.size})` : "Удалить", danger:true, disabled: locked, action:()=> deleteSelected()},
   ]);
 }
+/* ---------- Массовые правки ---------- */
+const bulk = { scope:"sel", op:"col", plan:[], off:new Set() };
+const BK_SAVE = ['bkColBy','bkColFrom','bkColA','bkColB','bkClC','bkClCBy','bkClCFrom','bkClL','bkClLBy','bkClLFrom','bkClLAll','bkTime','bkFind','bkRepl'];
+function bkSave(){
+  try{ const o = {op:bulk.op, sign:(document.querySelector('[data-bkt].active') || {}).dataset?.bkt || "1"};
+    BK_SAVE.forEach(id => { const el = $(id); o[id] = el.type === "checkbox" ? el.checked : el.value; });
+    localStorage.setItem('tcsync.bulk', JSON.stringify(o)); }catch(e){}
+}
+function bkLoad(){
+  try{ const o = JSON.parse(localStorage.getItem('tcsync.bulk') || "null"); if(!o) return;
+    if(document.querySelector(`[data-bko="${o.op}"]`)) bulk.op = o.op;
+    document.querySelectorAll('[data-bkt]').forEach(x => x.classList.toggle('active', x.dataset.bkt === String(o.sign || "1")));
+    BK_SAVE.forEach(id => { if(!(id in o)) return; const el = $(id); if(el.type === "checkbox") el.checked = !!o[id]; else el.value = o[id]; });
+  }catch(e){}
+}
+// подсветка изменений: одинаковый «скелет» строки, меняются только числа / слова
+function bkDiff(a, b){
+  const ta = String(a).split(/(\d+(?:\.\d+)?)/), tb = String(b).split(/(\d+(?:\.\d+)?)/);
+  if(ta.length !== tb.length) return null;
+  let out = "", changed = 0;
+  for(let i = 0; i < ta.length; i++){
+    if(ta[i] === tb[i]){ out += esc(ta[i]); continue; }
+    if(i % 2 === 0) return null;          // разошёлся текст, а не число
+    out += "<s>" + esc(ta[i]) + "</s><b>" + esc(tb[i]) + "</b>"; changed++;
+  }
+  return changed ? out : null;
+}
+function bkParseNums(str){
+  const set = new Set(), n = state.cues.length;
+  String(str || "").split(/[,;\s]+/).filter(Boolean).forEach(part => {
+    const m = part.match(/^(\d+)(?:(-)(\d+)?)?$/); if(!m) return;
+    let a = +m[1], b = m[3] ? +m[3] : m[2] ? n : a; if(a > b) [a, b] = [b, a];
+    for(let i = Math.max(1, a); i <= Math.min(n, b); i++) set.add(i - 1);
+  });
+  return [...set].sort((x, y) => x - y).map(i => state.cues[i]);
+}
+function bkCues(){
+  if(bulk.scope === "all") return state.cues.slice();
+  if(bulk.scope === "nums") return bkParseNums($('bkNums').value);
+  if(bulk.scope === "from") return state.cues.slice(Math.max(0, (parseInt($('bkFromN').value, 10) || 1) - 1));
+  return state.cues.filter(c => selected.has(c));
+}
+// сдвиг номера в адресах: re ловит префикс и номер; номера < from не трогаем
+function bkShiftNum(addr, re, by, from){
+  let bad = false;
+  const out = addr.replace(re, (m, pre, num) => {
+    const v = +num; if(v < from) return m;
+    const nv = v + by; if(nv < 1) bad = true;
+    return pre + nv;
+  });
+  return { out, bad };
+}
+const BK_RE_COL = /(\/composition\/columns\/)(\d+)(?=\/|$|\s|;|=)/g;
+const BK_RE_CLIP = /(\/composition\/layers\/\d+\/clips\/)(\d+)(?=\/|$|\s|;|=)/g;
+const BK_RE_CLIPLC = /(\/composition\/layers\/)(\d+)(\/clips\/)(\d+)(?=\/|$|\s|;|=)/g;
+function bkParseTc(str){
+  const m = String(str || "").trim().match(/^(\d{1,2}):(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?$/);
+  if(!m) return null;
+  const b = tcBase(), h = +m[1], mm = +m[2], ss = +m[3], ff = +(m[4] || 0);
+  if(mm > 59 || ss > 59 || ff >= b) return null;
+  return ((h * 60 + mm) * 60 + ss) * b + ff;
+}
+// план: для каждого пресета — что было, что станет, ошибка
+function bkPlan(){
+  const cues = bkCues(), plan = [], op = bulk.op;
+  for(const c of cues){
+    const row = { c, field:"", was:"", now:"", bad:false, why:"" };
+    if(op === "col" || op === "clip"){
+      let a = String(c.address || ""), bad = false;
+      if(op === "col"){
+        const by = parseInt($('bkColBy').value, 10) || 0, from = Math.max(1, parseInt($('bkColFrom').value, 10) || 1);
+        if($('bkColA').checked){ const r = bkShiftNum(a, BK_RE_COL, by, from); a = r.out; bad = bad || r.bad; }
+        if($('bkColB').checked){ const r = bkShiftNum(a, BK_RE_CLIP, by, from); a = r.out; bad = bad || r.bad; }
+      } else {
+        const num = (id, d) => parseInt($(id).value, 10) || d;
+        const doC = $('bkClC').checked, cBy = num('bkClCBy', 0), cFrom = Math.max(1, num('bkClCFrom', 1));
+        const doL = $('bkClL').checked, lBy = num('bkClLBy', 0), lFrom = Math.max(1, num('bkClLFrom', 1));
+        // остальные адреса слоя (без /clips/) — до клипов, по исходным номерам
+        if(doL && $('bkClLAll').checked){
+          a = a.replace(/(\/composition\/layers\/)(\d+)(?=\/|$|\s|;|=)(?!\/clips\/)/g, (m, pre, L) => {
+            const v = +L; if(v < lFrom) return m; const nv = v + lBy; if(nv < 1) bad = true; return pre + nv;
+          });
+        }
+        // клипы: слой и колонка одним проходом
+        a = a.replace(BK_RE_CLIPLC, (m, p1, L, p3, C) => {
+          let l = +L, c = +C;
+          if(doL && l >= lFrom){ l += lBy; if(l < 1) bad = true; }
+          if(doC && c >= cFrom){ c += cBy; if(c < 1) bad = true; }
+          return p1 + l + p3 + c;
+        });
+      }
+      if(a === c.address && !bad) continue;
+      Object.assign(row, { field:"address", was:c.address, now:a, bad, why: bad ? "номер стал бы меньше 1" : "" });
+    } else if(op === "time"){
+      if(c.mode !== "tc") continue;
+      const d = bkParseTc($('bkTime').value), sign = +((document.querySelector('[data-bkt].active') || {}).dataset?.bkt || 1);
+      const f = cueFrames(c);
+      if(d === null || !d || f === null) continue;
+      const nf = f + sign * d;
+      Object.assign(row, { field:"tc", was:c.tc, now: nf >= 0 ? tcToStr(framesToTc(nf, tcBase())) : "—", bad: nf < 0, why: nf < 0 ? "время стало бы меньше 00:00:00:00" : "" });
+    } else if(op === "find"){
+      const f = $('bkFind').value; if(!f) continue;
+      const a = String(c.address || "");
+      if(!a.includes(f)) continue;
+      const now = a.split(f).join($('bkRepl').value);
+      Object.assign(row, { field:"address", was:a, now, bad: !now.trim(), why: !now.trim() ? "адрес стал бы пустым" : "" });
+    } else if(op === "tv"){
+      const tg = $('bkTarget').value, v = $('bkVal').value.trim();
+      if(!tg && v === "") continue;
+      const cmds = parseMacroToCommands(c.address, c.value, c.target);
+      if(!cmds.length) continue;
+      cmds.forEach(cmd => { if(tg) cmd.target = tg; if(v !== "") cmd.val = v; });
+      const m = cmdsToMacro(cmds);
+      const fmt = cs => cs.map(x => (x.target ? x.target + ": " : "") + x.addr + " = " + x.val).join(";  ");
+      const wasTxt = fmt(parseMacroToCommands(c.address, c.value, c.target)), nowTxt = fmt(cmds);
+      if(wasTxt === nowTxt) continue;
+      Object.assign(row, { field:"macro", was:wasTxt, now:nowTxt, macro:m });
+    }
+    plan.push(row);
+  }
+  return plan;
+}
+function bkRender(){
+  $('bkSelN').textContent = state.cues.filter(c => selected.has(c)).length;
+  $('bkAllN').textContent = state.cues.length;
+  document.querySelectorAll('[data-bks]').forEach(b => b.classList.toggle('active', b.dataset.bks === bulk.scope));
+  $('bkNums').style.display = bulk.scope === "nums" ? "" : "none";
+  $('bkFromN').style.display = bulk.scope === "from" ? "" : "none";
+  $('bkFromN').max = Math.max(1, state.cues.length);
+  document.querySelectorAll('[data-bko]').forEach(b => b.classList.toggle('active', b.dataset.bko === bulk.op));
+  document.querySelectorAll('[data-bkp]').forEach(p => p.style.display = p.dataset.bkp === bulk.op ? "" : "none");
+  const plan = bulk.plan = bkPlan(), cues = bkCues();
+  const box = $('bkPrev');
+  if(!cues.length) box.innerHTML = `<div class="empty">${bulk.scope === "sel" ? "Нет выбранных пресетов — выберите их в трек-листе (Ctrl / Shift + клик) или укажите номера" : bulk.scope === "nums" ? "Укажите номера пресетов, например 3-10, 12" : "Нет пресетов"}</div>`;
+  else if(!plan.length) box.innerHTML = `<div class="empty">В ${cues.length} пресет(ах) менять нечего — проверьте параметры</div>`;
+  else {
+    const rows = plan.filter(r => !r.bad).concat(plan.filter(r => r.bad));   // ошибки — в конец
+    const st = box.scrollTop;
+    box.innerHTML = `<table><thead><tr><th class="ck"></th><th colspan="3"><a data-bkall="1">✓ все</a><a data-bkall="0">✕ ни одного</a><span style="font-weight:600">клик по строке — исключить / вернуть пресет</span></th></tr></thead><tbody>${rows.map(r => {
+      const i = state.cues.indexOf(r.c), off = !r.bad && bulk.off.has(r.c), d = r.bad ? null : bkDiff(r.was, r.now);
+      const body = r.bad ? `<div class="was">${esc(r.was)}</div><div class="now">⚠ ${esc(r.why)}</div>`
+        : d ? `<div class="diff">${d}</div>` : `<div class="was">${esc(r.was)}</div><div class="now">${esc(r.now)}</div>`;
+      return `<tr data-bki="${i}" class="${r.bad ? 'bad' : off ? 'off' : ''}"><td class="ck">${r.bad ? '' : `<input type="checkbox" ${off ? '' : 'checked'} tabindex="-1">`}</td><td class="n">${String(i + 1).padStart(2, '0')}</td><td class="nm">${esc(r.c.name)}</td><td>${body}</td></tr>`;
+    }).join('')}</tbody></table>`;
+    box.scrollTop = st;
+  }
+  const ok = plan.filter(r => !r.bad && !bulk.off.has(r.c)).length, bad = plan.filter(r => r.bad).length, offN = plan.filter(r => !r.bad && bulk.off.has(r.c)).length;
+  $('bkSum').innerHTML = cues.length ? `Пресетов: <b>${cues.length}</b> · изменится: <b>${ok}</b>` + (offN ? ` · исключено: <b>${offN}</b>` : "") + (bad ? ` · с ошибкой: <b style="color:var(--red)">${bad}</b>` : "") : "";
+  bkSave();
+  $('bkApply').disabled = !ok;
+  $('bkApply').textContent = ok ? "Применить к " + ok : "Применить";
+}
+function bkOpen(){
+  if(isLocked()){ lockedToast(); return; }
+  if(typeof applyEditsNow === "function") applyEditsNow();
+  bulk.off = new Set(); bkLoad();
+  const selIdx = state.cues.findIndex(c => selected.has(c));
+  if(selected.size === 1 && selIdx >= 0){ bulk.scope = "from"; $('bkFromN').value = selIdx + 1; }
+  else bulk.scope = selected.size > 1 ? "sel" : "all";
+  const tg = $('bkTarget');
+  tg.innerHTML = '<option value="">не менять</option>' + ["ALL", ...state.targets.map(t => t.name)].map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  bkRender();
+  $('bulkModal').classList.add('open');
+}
+function bkApply(){
+  if(isLocked()){ lockedToast(); return; }
+  const plan = bkPlan().filter(r => !r.bad && !bulk.off.has(r.c));
+  if(!plan.length) return;
+  const names = { col:"сдвиг колонок", clip:"сдвиг клипов", time:"сдвиг времени", find:"найти и заменить", tv:"цель и значение" };
+  pushHistory("макрос: " + names[bulk.op] + " (" + plan.length + ")");
+  for(const r of plan){
+    const c = r.c;
+    if(r.field === "address") c.address = r.now;
+    else if(r.field === "tc") c.tc = r.now;
+    else if(r.field === "macro"){ c.address = r.macro.address; c.value = r.macro.value; c.target = r.macro.target; }
+    state.manualSkip.delete(c); state.errorCues.delete(c);
+  }
+  renderCues();
+  if(editingCue && plan.some(r => r.c === editingCue)) openCueEditor(editingCue);
+  try{ autosave(); }catch(e){}
+  log("🧰 Макрос — " + names[bulk.op] + ": изменено пресетов " + plan.length + " (Ctrl+Z — отменить)");
+  toast("Изменено пресетов: " + plan.length + " · Ctrl+Z — отменить");
+  $('bulkModal').classList.remove('open');
+}
+$('btnBulk').addEventListener('click', bkOpen);
+$('bulkClose').addEventListener('click', () => $('bulkModal').classList.remove('open'));
+$('bkCancel').addEventListener('click', () => $('bulkModal').classList.remove('open'));
+$('bulkModal').addEventListener('mousedown', e => { if(e.target === $('bulkModal')) $('bulkModal').classList.remove('open'); });
+$('bkApply').addEventListener('click', bkApply);
+document.querySelectorAll('[data-bkstep]').forEach(b => b.addEventListener('click', () => {
+  const el = $(b.dataset.bkstep), min = el.min !== "" ? +el.min : -999;
+  el.value = Math.max(min, (parseInt(el.value, 10) || 0) + (+b.dataset.d)); bkRender();
+}));
+$('bkPrev').addEventListener('click', e => {
+  const all = e.target.closest('[data-bkall]');
+  if(all){ bulk.off = all.dataset.bkall === "1" ? new Set() : new Set(bulk.plan.filter(r => !r.bad).map(r => r.c)); bkRender(); return; }
+  const tr = e.target.closest('tr[data-bki]'); if(!tr || tr.classList.contains('bad')) return;
+  const c = state.cues[+tr.dataset.bki]; if(!c) return;
+  bulk.off.has(c) ? bulk.off.delete(c) : bulk.off.add(c); bkRender();
+});
+document.addEventListener('keydown', e => {
+  if(!$('bulkModal').classList.contains('open')) return;
+  if(e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); $('bulkModal').classList.remove('open'); }
+  else if(e.key === "Enter" && (e.ctrlKey || e.metaKey)){ e.preventDefault(); e.stopPropagation(); if(!$('bkApply').disabled) bkApply(); }
+}, true);
+document.querySelectorAll('[data-bks]').forEach(b => b.addEventListener('click', () => { bulk.scope = b.dataset.bks; bulk.off = new Set(); bkRender(); if(bulk.scope === "nums") $('bkNums').focus(); if(bulk.scope === "from") $('bkFromN').select(); }));
+document.querySelectorAll('[data-bko]').forEach(b => b.addEventListener('click', () => { bulk.op = b.dataset.bko; bkRender(); }));
+document.querySelectorAll('[data-bkt]').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('[data-bkt]').forEach(x => x.classList.toggle('active', x === b)); bkRender(); }));
+['bkNums','bkFromN','bkColBy','bkColFrom','bkClCBy','bkClCFrom','bkClLBy','bkClLFrom','bkTime','bkFind','bkRepl','bkVal'].forEach(id => $(id).addEventListener('input', bkRender));
+['bkColA','bkColB','bkClC','bkClL','bkClLAll','bkTarget'].forEach(id => $(id).addEventListener('change', bkRender));
+
 function openTargetContextMenu(x, y, t){
   const locked = isLocked();
   showContextMenu(x, y, [
@@ -2763,6 +3081,48 @@ $('btnScanResolume').addEventListener('click', async (e)=>{
 const audio = { ctx:null, stream:null, src:null, node:null, sink:null, dec:null, running:false,
                 level:-60, peak:-60, blocks:0, fps:0, frames:0, lastFrameAt:0, error:"", info:"" };
 const AUDIO_AUTO = "auto";
+const ART_IN = "artnet";   // внешний таймкод по сети: Art-Net ArtTimeCode, UDP 6454
+const ART_FPS = [24, 25, 29.97, 30];
+const artIn = { on:false, ip:"", pkts:0, rate:0 };
+function artInOk(){ return NATIVE && (window.TC_NATIVE.shellApi || 0) >= 3; }
+function isArtSel(){ return $('selDev').value === ART_IN; }
+function extKindUi(){
+  const art = isArtSel();
+  $('extKindLbl').textContent = $('hdExtLbl').textContent = art ? "Art-Net" : "LTC";
+  $('selCh').disabled = art;
+  $('btnAudio').title = art ? "Начать / остановить приём таймкода по Art-Net (UDP 6454)" : "Открыть / закрыть звуковой вход (LTC)";
+}
+async function artStart(){
+  audioLog = [];
+  if(!artInOk()){
+    askModal({title:"Art-Net недоступен", text: NATIVE ? "Приём таймкода по Art-Net есть в новой версии программы — нажмите кнопку версии в шапке и обновитесь." : "Приём Art-Net работает только в программе для Windows / Mac — браузер не умеет слушать сеть.", buttons:[{label:"Понятно", value:true, cls:"btn-accent", def:true}]});
+    return false;
+  }
+  window.TC_NATIVE.onArtIn(f => {
+    const [h, m, sec, fr, type, ip] = f;
+    state.extTc = [h, m, sec, fr];
+    audio.lastFrameAt = performance.now(); audio.fps = ART_FPS[type] || 25; audio.frames++;
+    artIn.pkts++;
+    if(ip !== artIn.ip){ artIn.ip = ip; log("Art-Net: таймкод приходит от " + ip + " · " + audio.fps + " fps"); }
+  }, msg => log("Art-Net приём: " + msg));
+  const r = await window.TC_NATIVE.artIn(true, 6454);
+  if(!r || !r.ok){
+    audio.error = "Art-Net: " + ((r && r.error) || "ошибка");
+    askModal({title:"Приём Art-Net не запустился", text:"Порт UDP 6454 не открылся (" + ((r && r.error) || "ошибка") + ").\n\nЕго может занимать другая программа на этом компьютере в монопольном режиме. Закройте её или запустите приём в ней на другом компьютере.", buttons:[{label:"Понятно", value:true, cls:"btn-accent", def:true}]});
+    return false;
+  }
+  Object.assign(audio, {frames:0, lastFrameAt:0, level:-60, error:"", info:"Art-Net · UDP 6454"});
+  Object.assign(artIn, {on:true, ip:"", pkts:0, rate:0});
+  log("Art-Net: слушаю таймкод на UDP-порту 6454 (все сетевые карты).");
+  return true;
+}
+function artStop(){
+  if(!artIn.on) return;
+  artIn.on = false; artIn.ip = "";
+  try{ window.TC_NATIVE.artIn(false); }catch(e){}
+  audio.lastFrameAt = 0;
+}
+setInterval(() => { artIn.rate = artIn.pkts; artIn.pkts = 0; }, 1000);
 let audioLog = [];                                  // журнал последней попытки (для диагностики)
 const aLog = (t) => { audioLog.push(t); log("Звук: " + t); };
 const errStr = (e) => e ? (e.name ? e.name + (e.message ? ": " + e.message : "") : String(e.message || e)) : "?";
@@ -2822,9 +3182,11 @@ async function refreshAudioDevices(askPermission){
   add(AUDIO_AUTO, "Авто — найти вход с LTC");
   add("", "Вход по умолчанию");
   list.forEach((d, i) => add(d.deviceId, d.label || ("Аудиовход " + (i + 1))));
+  add(ART_IN, "🌐 Art-Net — таймкод по сети (UDP 6454)" + (artInOk() ? "" : NATIVE ? " · нужна новая версия" : " · только в программе"));
   let want = cur;
   if(!want || ![...sel.options].some(o => o.value === want)){ try{ want = localStorage.getItem('tcsync.audioDev'); }catch(e){ want = null; } }
   sel.value = (want != null && [...sel.options].some(o => o.value === want)) ? want : AUDIO_AUTO;
+  extKindUi();
   try{ const ch = localStorage.getItem('tcsync.audioCh'); if(ch) $('selCh').value = ch; }catch(e){}
   return list.length;
 }
@@ -2862,6 +3224,7 @@ async function openInput(deviceId, label){
 }
 
 function stopAudio(){
+  artStop();
   try{ if(audio.node){ if(audio.node.port) audio.node.port.onmessage = null; audio.node.onaudioprocess = null; audio.node.disconnect(); } }catch(e){}
   try{ if(audio.src) audio.src.disconnect(); }catch(e){}
   try{ if(audio.stream) audio.stream.getTracks().forEach(t => t.stop()); }catch(e){}
@@ -2894,8 +3257,9 @@ function audioErrHint(e){
 
 async function startAudio(){
   audioLog = [];
-  if(NATIVE){ try{ if(!(await window.TC_NATIVE.micAccess())) aLog("система не дала разрешение на микрофон."); }catch(e){} }
+  if(NATIVE && $('selDev').value !== ART_IN){ try{ if(!(await window.TC_NATIVE.micAccess())) aLog("система не дала разрешение на микрофон."); }catch(e){} }
   const sel = $('selDev'), v = sel.value;
+  if(v === ART_IN) return artStart();
   let lastErr = null;
   const tryOpen = async (id, label) => {
     try{ const info = await openInput(id, label); aLog("«" + label + "» открыт: " + info); return info; }
@@ -2911,7 +3275,7 @@ async function startAudio(){
     const rank = d => d.id && d.id === last ? 0 : !d.id ? 4
       : /usb|line|линей|interface|scarlett|focusrite|behringer|motu|rme|audient|presonus/i.test(d.label) ? 1
       : /realtek|набор микрофонов|microphone array|webcam|камер/i.test(d.label) ? 3 : 2;
-    const order = [...sel.options].filter(o => o.value !== AUDIO_AUTO)
+    const order = [...sel.options].filter(o => o.value !== AUDIO_AUTO && o.value !== ART_IN)
       .map(o => ({id:o.value, label:o.value ? o.textContent : "Вход по умолчанию"})).sort((a, b) => rank(a) - rank(b));
     $('btnAudio').textContent = "Поиск LTC…";
     let firstOk = null;
@@ -2964,6 +3328,7 @@ function ltcLive(now){
 let vuDb = -60;
 const vuFill = $('vuFill'), vuLabel = $('vuLabel');
 setInterval(()=>{
+  if(artIn.on){ vuFill.style.width = Math.min(100, artIn.rate / 30 * 100) + "%"; vuLabel.textContent = artIn.rate + " пак/с" + (artIn.ip ? " · " + artIn.ip : ""); return; }
   vuDb = state.audioRunning ? Math.max(audio.level, vuDb - 3) : Math.max(-60, vuDb - 2);
   vuFill.style.width = ((vuDb + 60) / 60) * 100 + "%";
   vuLabel.textContent = vuDb.toFixed(1) + " dB";
@@ -2975,15 +3340,16 @@ function setAudioBtn(on){
   btn.className = on ? "btn-warn" : "btn-accent";
 }
 $('btnAudio').addEventListener('click', async ()=>{
-  if(state.audioRunning){ state.audioRunning = false; stopAudio(); setAudioBtn(false); log("Аудиовход остановлен."); return; }
+  if(state.audioRunning){ state.audioRunning = false; const art = artIn.on; stopAudio(); setAudioBtn(false); log(art ? "Приём Art-Net остановлен." : "Аудиовход остановлен."); return; }
   $('btnAudio').disabled = true;
   const ok = await startAudio();
   $('btnAudio').disabled = false;
   state.audioRunning = ok; setAudioBtn(ok);
-  if(ok && !$('rbExt').checked) toast("Таймкод по LTC: выберите источник «LTC»");
+  if(ok && !$('rbExt').checked) toast(isArtSel() ? "Таймкод по Art-Net: выберите источник «Art-Net»" : "Таймкод по LTC: выберите источник «LTC»");
 });
 $('selDev').addEventListener('change', async ()=>{
   try{ localStorage.setItem('tcsync.audioDev', $('selDev').value); }catch(e){}
+  extKindUi();
   if(!state.audioRunning) return;
   stopAudio();
   $('btnAudio').disabled = true;
@@ -3109,8 +3475,10 @@ function updateDisplays(now, intTc, extTcArr, extLive, extHold){
   $('extTcMain').textContent = tcToStr(extTcArr);
 
   const extStatus = $('extStatus'), extMain = $('extTcMain');
-  if(extHold){ extStatus.textContent = "Holdover (инерция LTC)"; extStatus.className = "tc-status yellow"; extMain.style.color = "var(--yellow)"; }
-  else if(extLive){ extStatus.textContent = "LTC OK · " + (audio.fps || "?") + " fps" + (audio.fps && Math.round(audio.fps) !== tcBase() ? " ≠ проект " + state.fps : ""); extStatus.className = "tc-status green"; extMain.style.color = "var(--accent)"; }
+  const kind = artIn.on ? "Art-Net" : "LTC";
+  if(extHold){ extStatus.textContent = "Holdover (инерция " + kind + ")"; extStatus.className = "tc-status yellow"; extMain.style.color = "var(--yellow)"; }
+  else if(extLive){ extStatus.title = artIn.on ? "Art-Net от " + artIn.ip : ""; extStatus.textContent = kind + " OK · " + (audio.fps || "?") + " fps" + (audio.fps && Math.round(audio.fps) !== tcBase() ? " ≠ проект " + state.fps : ""); extStatus.className = "tc-status green"; extMain.style.color = "var(--accent)"; }
+  else if(artIn.on){ extStatus.textContent = "Жду Art-Net…"; extStatus.title = "Слушаю UDP 6454. Включите на пульте / медиасервере выдачу Art-Net Timecode на этот компьютер или широковещательно (2.255.255.255 / 255.255.255.255)."; extStatus.className = "tc-status red"; extMain.style.color = "#7b8698"; }
   else { extStatus.textContent = state.audioRunning ? (audio.level > -45 ? "Звук есть, но это не LTC" : "Тишина на входе") : audio.error ? "Нет доступа к звуку" : "Нет сигнала"; extStatus.title = state.audioRunning
       ? (audio.level > -45 ? "На вход приходит звук, но LTC в нём не распознан: проверьте канал L / R / MONO, отключите «Улучшения звука» и шумоподавление у этого входа в Windows, уберите перегруз (уровень ниже −3 dB)."
                            : "На выбранном входе тишина: выберите в списке вход, куда подключён LTC, проверьте канал L / R / MONO и кабель.")
@@ -3897,7 +4265,7 @@ function tickMaster(){
   masterEl.textContent = (ext ? $('extTcMain') : $('intTcMain')).textContent;
   masterEl.classList.toggle('ltc', ext);
   masterEl.classList.toggle('dead', ext && !(state.extLive || state.extHoldover));
-  $('mSrc').textContent = ext ? 'LTC' + (state.extLive ? '' : state.extHoldover ? ' · удержание' : ' · нет сигнала') : 'Внутренний' + (state.intRunning ? '' : ' · пауза');
+  $('mSrc').textContent = ext ? (isArtSel() ? 'Art-Net' : 'LTC') + (state.extLive ? '' : state.extHoldover ? ' · удержание' : ' · нет сигнала') : 'Внутренний' + (state.intRunning ? '' : ' · пауза');
   $('mFps').textContent = $('selFps').value + ' fps';
 }
 
