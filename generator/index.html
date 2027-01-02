@@ -387,6 +387,7 @@ html.outmode.alpha,html.outmode.alpha body{background:transparent}
 #oFrame .big .v{font-size:min(14cqw,40cqh)}#oFrame.hms .big .v{font-size:min(18cqw,44cqh)}
 #oFrame.two .big .v{font-size:min(13cqw,30cqh)}#oFrame.two.hms .big .v{font-size:min(17cqw,32cqh)}
 #oFrame .mid .v{font-size:min(7.5cqw,17cqh);color:#cfd6e0}
+#oFrame .date .v{font:600 min(4.6cqw,9cqh)/1.15 Inter,system-ui,sans-serif;letter-spacing:0;color:#cfd6e0}
 #oFrame .st{font:700 min(2.6cqw,4.6cqh)/1 Inter,system-ui,sans-serif;padding:.8cqh 1.6cqw;border-radius:.8cqh;background:#1c2027;color:#cfd6e0}
 #oFrame .st.run{background:#22c55e;color:#04220f}#oFrame .st.pause{background:#f5b942;color:#2a1c00}#oFrame .st.end{background:#ff3b3b;color:#fff}
 .c-run{color:#22c55e}.c-pause{color:#f5b942}.c-stop{color:#f4f7fb}.c-end,.c-warn{color:#ff3b3b}
@@ -412,6 +413,10 @@ html.outmode.alpha #oFrame .lb,html.outmode.alpha #oFrame .ti{text-shadow:0 0 6p
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function hmsOf(fr,S,ff){const n=Math.max(0,Math.floor(fr));const N=S.N,T={h:Math.floor(n/(N*3600)),m:Math.floor(n/(N*60))%60,s:Math.floor(n/N)%60,f:n%N};return fmt(T,{df:false},ff)}
   function clock(){const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())}
+  // дата и день недели: «Суббота, 2 января 2027»
+  let dfmt=null;try{dfmt=new Intl.DateTimeFormat('ru-RU',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}catch(e){}
+  const WD=['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'],MN=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+  function dateStr(){const d=new Date();let s=dfmt?dfmt.format(d).replace(/\s*г\.?$/,''):WD[d.getDay()]+', '+d.getDate()+' '+MN[d.getMonth()]+' '+d.getFullYear();return s.charAt(0).toUpperCase()+s.slice(1)}
   try{const bc=new BroadcastChannel('vltc-out');bc.onmessage=e=>{if(e.data&&e.data.t==='s'){D=e.data;place()}};bc.postMessage({t:'hello'});setInterval(()=>{if(!D)bc.postMessage({t:'hello'})},1000)}catch(e){}
   addEventListener('keydown',e=>{if(e.key==='Escape'&&window.TCG_NATIVE&&window.TCG_NATIVE.closeOutput&&!isNdi)window.TCG_NATIVE.closeOutput()});
   addEventListener('resize',()=>{key2='';place()});
@@ -439,11 +444,11 @@ html.outmode.alpha #oFrame .lb,html.outmode.alpha #oFrame .ti{text-shadow:0 0 6p
       case'remain':T('Осталось до конца',left===null?'— конец не задан —':hmsOf(left,S,ff),'big',left===null?'stop':(warn?'warn':cls));break;
       case'tc_remain':T('Таймкод',tc,'big',cls);T('Осталось до конца',left===null?'—':hmsOf(left,S,ff),'mid',warn?'warn':'');break;
       case'tc_cue':T('Таймкод',tc,'big',cls);T(cue?'До метки «'+cue.n+'»':'Следующая метка',cue?hmsOf(cue.left,S,ff):'—','mid','');break;
-      case'clock':T('Время',clock(),'big','stop');break;
-      case'tc_clock':T('Таймкод',tc,'big',cls);T('Время',clock(),'mid','');break;
+      case'clock':T('Реальное время',clock(),'big','stop');if(o.date!==false)R.push({l:'',v:dateStr(),size:'date',c:''});break;
+      case'tc_clock':T('Таймкод',tc,'big',cls);T('Реальное время',clock(),'mid','');if(o.date!==false)R.push({l:'',v:dateStr(),size:'date',c:''});break;
       case'tc_state':T('',tc,'big',cls);R.push({st:stNames[D.st]||'',stc:cls,info:D.lb+' fps'+(left!==null?' · осталось '+hmsOf(left,S,false):'')});break;
       default:T('',tc,'big',cls)}
-    return{R,title,two:R.length>1,hms:!ff&&o.show!=='clock'?true:(o.show==='clock')}}
+    return{R,title,two:R.filter(x=>x.size!=='date').length>1,hms:!ff&&o.show!=='clock'?true:(o.show==='clock')}}
   function frame(){requestAnimationFrame(frame);if(!D)return;const{R,title,two,hms}=rows();
     const k=D.out.show+'|'+R.map(x=>(x.st!==undefined?'st':x.size)+(x.l?'L':'')).join(',')+'|'+(title?'T':'')+two+hms;
     if(k!==key){key=k;fr.className=(two?'two ':'')+(hms?'hms':'');
@@ -544,7 +549,7 @@ class Gen{
 <script>
 if(!window.__TCG_OUT){
 const $=i=>document.getElementById(i);
-const APP_VERSION = "1.2.0";
+const APP_VERSION = "1.2.1";
 const APP_REPO="slavahoh1976-ops/tc-sync",FILE_BASE="TC-Generator",TAG_PREFIX="gen-v";
 const NATIVE=!!window.TCG_NATIVE;
 const WK=`\nclass P extends AudioWorkletProcessor{constructor(){super();this.g=new Gen(sampleRate,(q,t)=>this.port.postMessage([q,t]));this.port.onmessage=e=>this.g.set(e.data)}process(i,o){const c=o[0];if(c&&c[0])this.g.render(c[0],c[1],c[0].length,currentTime);return true}}\nregisterProcessor('ltc-gen',P);`;
@@ -917,7 +922,7 @@ $('scGo').onclick=async()=>{const N=window.TCG_NATIVE;
   b.disabled=false;b.textContent='Найти в сети'};
 
 /* ======================= ВИДЕОВЫХОД — экран режиссёра и NDI (фирменное меню, как в VLP / «Кафедре» / ProStage) ======================= */
-const OUT_DEF={show:'tc',frames:true,labels:true,color:true,title:'',fit:'contain',rect:{x:0,y:0,w:1920,h:1080},black:false,test:false};
+const OUT_DEF={show:'tc',frames:true,labels:true,color:true,date:true,title:'',fit:'contain',rect:{x:0,y:0,w:1920,h:1080},black:false,test:false};
 const NDI_DEF={enabled:false,sourceName:'Генератор таймкода',width:1920,height:1080,fps:25,alpha:false,custom:false};
 let outCfg=merge(clone(OUT_DEF),ls.get('vltc.out')||{});outCfg.black=false;outCfg.test=false;
 let ndiCfg=merge(clone(NDI_DEF),ls.get('vltc.ndi')||{});
@@ -926,7 +931,7 @@ const OUT={open:false,display:null,info:null,win:null};
 let ndiStats=null,ndiPushTimer=null,ndiConnWas=0,lastDisplays=[],prevFrame=null;
 const NDI_SIZES=['1280x720','1920x1080','2560x1440','3840x2160','1080x1920'],NDI_FPS=[24,25,29.97,30,50,59.94,60];
 const ndiEven=v=>Math.max(16,Math.min(7680,Math.round((Number(v)||0)/2)*2));
-const OUT_SHOW=[['tc','Таймкод'],['tc_state','Таймкод + статус'],['tc_remain','Таймкод + осталось до конца'],['remain','Осталось до конца'],['tc_cue','Таймкод + до следующей метки'],['tc_clock','Таймкод + часы'],['clock','Часы (время суток)']];
+const OUT_SHOW=[['tc','Таймкод'],['tc_state','Таймкод + статус'],['tc_remain','Таймкод + осталось до конца'],['remain','Осталось до конца'],['tc_cue','Таймкод + до следующей метки'],['tc_clock','Таймкод + реальное время'],['clock','Реальное время, дата и день недели']];
 function saveOut(){const o={...outCfg};delete o.black;delete o.test;ls.set('vltc.out',o);ls.set('vltc.ndi',ndiCfg);sendOut()}
 function sendOut(){if(!outBC)return;const t=now(),r=tcPos(S,t),e=(performance.timeOrigin+performance.now())/1000;
   try{outBC.postMessage({t:'s',S:{...S,af:r.p,at:e,play:S.play&&!r.c},st:state,lb:(RATES[cfg.fps]||RATES['25']).lb,
@@ -959,7 +964,8 @@ async function renderOutMenu(){const m=$('outMenu');const ds=await listDisplays(
     mk('div',{class:'row'},
       mk('label',{class:'ck',style:'margin:0'},mk('input',{type:'checkbox',checked:o.frames!==false,onchange:e=>{o.frames=e.target.checked;saveOut()}}),'Кадры'),
       mk('label',{class:'ck',style:'margin:0'},mk('input',{type:'checkbox',checked:o.labels!==false,onchange:e=>{o.labels=e.target.checked;saveOut()}}),'Подписи'),
-      mk('label',{class:'ck',style:'margin:0'},mk('input',{type:'checkbox',checked:o.color!==false,onchange:e=>{o.color=e.target.checked;saveOut()}}),'Цвет по состоянию')),
+      mk('label',{class:'ck',style:'margin:0'},mk('input',{type:'checkbox',checked:o.color!==false,onchange:e=>{o.color=e.target.checked;saveOut()}}),'Цвет по состоянию'),
+      mk('label',{class:'ck',style:'margin:0'},mk('input',{type:'checkbox',checked:o.date!==false,onchange:e=>{o.date=e.target.checked;saveOut()}}),'Дата и день недели')),
     mk('label',{class:'f',style:'margin-top:8px'},'Надпись сверху (необязательно)',mk('input',{type:'text',value:o.title||'',placeholder:'например: СЦЕНА 1 · РЕЖИССЁР',oninput:e=>{o.title=e.target.value;saveOut()}})),
     mk('div',{class:'hint'},'Цвет: пуск — зелёный, пауза — жёлтый, стоп — белый, последние 10 с до конца — красный.'));
   // --- дисплеи
