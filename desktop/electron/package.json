@@ -1,7 +1,7 @@
 {
   "name": "tc-sync",
   "productName": "Resolume TC Sync PRO",
-  "version": "5.2.2",
+  "version": "5.3.0",
   "description": "Resolume TC Sync PRO — запуск пресетов Resolume по таймкоду LTC и времени ПК",
   "author": "VIDEO LAND",
   "license": "UNLICENSED",
@@ -34,7 +34,8 @@
       "scan.js",
       "web/**",
       "build/icon.png",
-      "package.json"
+      "package.json",
+      "native/ndi/**"
     ],
     "win": {
       "icon": "build/icon.ico",
@@ -96,6 +97,9 @@
         "NSHighResolutionCapable": true,
         "NSMicrophoneUsageDescription": "Resolume TC Sync PRO принимает таймкод LTC со звукового входа."
       }
-    }
+    },
+    "asarUnpack": [
+      "native/**"
+    ]
   }
 }

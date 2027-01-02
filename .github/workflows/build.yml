@@ -47,6 +47,25 @@ jobs:
         working-directory: desktop/electron
         run: npm install --no-audit --no-fund
 
+      # 5.3.0: NDI — grandiose (обёртка NDI SDK 6), как в «Генераторе масок»: собираем модуль и кладём его dist/ в native/ndi.
+      # Не собрался — программа выйдет без NDI (вывод на второй экран работает и без него).
+      - name: NDI — модуль
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/ndi" && cd "$RUNNER_TEMP/ndi"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund --ignore-scripts @stagetimerio/grandiose@0.2.1
+          cd node_modules/@stagetimerio/grandiose
+          npm install --no-audit --no-fund --ignore-scripts
+          node scripts/ndi.js
+          npx --yes node-gyp@12 rebuild
+          node scripts/dist.js
+          cd "$RUNNER_TEMP/ndi"
+          mkdir -p "$GITHUB_WORKSPACE/desktop/electron/native/ndi"
+          cp -r node_modules/@stagetimerio/grandiose/dist/* "$GITHUB_WORKSPACE/desktop/electron/native/ndi/"
+          ls -la "$GITHUB_WORKSPACE/desktop/electron/native/ndi"
+
       - name: Сборка (установщик + без установки)
         working-directory: desktop/electron
         env:

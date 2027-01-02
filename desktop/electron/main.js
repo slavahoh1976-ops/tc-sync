@@ -11,6 +11,9 @@
 //     ВАЖНО: если меняется оболочка (main.js / preload.js / версия Electron) так, что новой странице нужны её новые
 //     возможности, — увеличьте SHELL_API здесь и <meta name="tc-shell"> в index.html: тогда старые оболочки
 //     поставят полный установщик, а не одну страницу.
+//   • 5.3.0 (оболочка 4): вывод таймкода для режиссёра — на второй экран (окно во весь экран на выбранном дисплее)
+//     и в сеть по NDI (Windows). Окна вывода открывают ту же страницу с ?out=screen / ?out=ndi и получают
+//     от главного окна готовые данные (таймкод, отсчёт, настройки) — поэтому и вывод обновляется вместе со страницей.
 "use strict";
 const { app, BrowserWindow, Menu, session, shell, ipcMain, net, dialog, powerSaveBlocker, systemPreferences } = require("electron");
 const path = require("path");
@@ -24,7 +27,7 @@ const MAC = process.platform === "darwin";
 const WIN = process.platform === "win32";
 const REPO = "slavahoh1976-ops/tc-sync";
 const FILE_BASE = "TC-Sync";
-const SHELL_API = 3;   // уровень возможностей оболочки (см. выше). 2 — отправка UDP-пакетов (Art-Net) и поиск устройств Art-Net; 3 — приём ArtTimeCode
+const SHELL_API = 4;   // уровень возможностей оболочки (см. выше). 2 — отправка UDP-пакетов (Art-Net) и поиск устройств Art-Net; 3 — приём ArtTimeCode; 4 — вывод на экран и NDI
 const uiDir = () => path.join(app.getPath("userData"), "ui");
 function htmlInfo(txt) {
   const v = (String(txt).match(/const APP_VERSION = "([\d.]+)"/) || [])[1] || "";
@@ -208,6 +211,134 @@ ipcMain.handle("tc-mic", async () => {
   try { return await systemPreferences.askForMediaAccess("microphone"); } catch (x) { return false; }
 });
 
+// ---------------- Вывод для режиссёра: второй экран и NDI (оболочка 4) ----------------
+// Как «Видеовыход» в VLP: окно во весь экран на выбранном дисплее (Ctrl+Shift+D — выключить),
+// и невидимое окно, кадры которого уходят в сеть как NDI-источник (Windows; модуль native/ndi — grandiose).
+let curIndex = INDEX, outWin = null, outDisplayId = null;
+const { globalShortcut } = require("electron");
+function displaysForPage() {
+  const { screen } = require("electron");
+  const prim = screen.getPrimaryDisplay().id, mine = main && !main.isDestroyed() ? screen.getDisplayMatching(main.getBounds()).id : prim;
+  return screen.getAllDisplays().map((d, i) => ({ id: d.id, index: i + 1, label: d.label || ("Дисплей " + (i + 1)), w: Math.round(d.bounds.width * (d.scaleFactor || 1)), h: Math.round(d.bounds.height * (d.scaleFactor || 1)),
+    scale: d.scaleFactor, hz: d.displayFrequency || 0, primary: d.id === prim, current: d.id === mine, busy: d.id === outDisplayId }));
+}
+function toMain(ch, data) { if (main && !main.isDestroyed()) main.webContents.send(ch, data); }
+function openOutput(displayId) {
+  const { screen } = require("electron");
+  const d = screen.getAllDisplays().find((x) => x.id === displayId) || screen.getAllDisplays()[0];
+  const b = d.bounds, toSelf = main && !main.isDestroyed() && screen.getDisplayMatching(main.getBounds()).id === d.id;
+  if (outWin && !outWin.isDestroyed()) { outWin.removeAllListeners("closed"); outWin.destroy(); }
+  outWin = new BrowserWindow({
+    x: b.x, y: b.y, width: b.width, height: b.height, frame: false, backgroundColor: "#000000", show: false, fullscreenable: true,
+    alwaysOnTop: !toSelf, skipTaskbar: !toSelf, autoHideMenuBar: true, title: "TC Sync — вывод",
+    webPreferences: { preload: PRELOAD, contextIsolation: false, nodeIntegration: false, sandbox: false, spellcheck: false, backgroundThrottling: false }
+  });
+  outDisplayId = d.id;
+  outWin.setMenu(null);
+  outWin.loadFile(curIndex, { query: { out: "screen" } });
+  outWin.once("ready-to-show", () => {
+    if (!outWin || outWin.isDestroyed()) return;
+    outWin.setBounds(b);
+    if (MAC) outWin.setSimpleFullScreen(true); else outWin.setFullScreen(true);
+    outWin.showInactive();
+    if (main && !main.isDestroyed()) main.focus();
+  });
+  try { globalShortcut.unregister("CommandOrControl+Shift+D"); globalShortcut.register("CommandOrControl+Shift+D", () => { if (outWin && !outWin.isDestroyed()) outWin.close(); }); } catch (x) { /* занято другой программой */ }
+  outWin.on("closed", () => { try { globalShortcut.unregister("CommandOrControl+Shift+D"); } catch (x) { /* */ } outWin = null; outDisplayId = null; toMain("tc-out-closed"); });
+  return { ok: true, display: { id: d.id, w: Math.round(b.width * (d.scaleFactor || 1)), h: Math.round(b.height * (d.scaleFactor || 1)) } };
+}
+// NDI
+let ndiLib = null, ndiErr = "";
+function loadNdi() {
+  if (ndiLib || ndiErr) return ndiLib;
+  try { ndiLib = require(path.join(__dirname, "native", "ndi", "index.js")); }
+  catch (e) { ndiErr = WIN ? "модуль NDI не загрузился: " + (e && e.message || e) : "NDI пока есть только в версии для Windows"; }
+  return ndiLib;
+}
+const ndi = { win: null, sender: null, timer: null, statusTimer: null, frame: null, busy: false, cfg: null, frames: 0 };
+function fpsRatio(f) { const map = { 23.976: [24000, 1001], 29.97: [30000, 1001], 59.94: [60000, 1001] }; return map[f] || [Math.round(f * 1000), 1000]; }
+async function stopNdi() {
+  clearInterval(ndi.timer); clearInterval(ndi.statusTimer); ndi.timer = ndi.statusTimer = null; ndi.frame = null;
+  if (ndi.win && !ndi.win.isDestroyed()) ndi.win.destroy();
+  ndi.win = null;
+  const sn = ndi.sender; ndi.sender = null;
+  if (sn) { try { await sn.destroy(); } catch (x) { /* */ } }
+  toMain("tc-ndi-status", { on: false });
+}
+async function startNdi(cfg) {
+  const lib = loadNdi();
+  if (!lib) return { ok: false, error: ndiErr };
+  await stopNdi();
+  cfg = Object.assign({ name: "TC Sync", w: 1920, h: 1080, fps: 25, alpha: false }, cfg);
+  const ev = (v, d) => Math.max(16, Math.min(7680, Math.round((Number(v) || d) / 2) * 2));
+  cfg.w = ev(cfg.w, 1920); cfg.h = ev(cfg.h, 1080); cfg.fps = Number(cfg.fps) || 25;
+  ndi.cfg = cfg; ndi.frames = 0;
+  try { ndi.sender = await lib.send({ name: String(cfg.name || "TC Sync"), clockVideo: false, clockAudio: false }); }
+  catch (e) { return { ok: false, error: "NDI не запустился: " + (e && e.message || e) }; }
+  const { screen } = require("electron");
+  const sf = screen.getPrimaryDisplay().scaleFactor || 1;
+  ndi.win = new BrowserWindow({
+    show: false, frame: false, useContentSize: true, enableLargerThanScreen: true,
+    width: Math.round(cfg.w / sf), height: Math.round(cfg.h / sf), backgroundColor: cfg.alpha ? "#00000000" : "#000000", transparent: !!cfg.alpha,
+    webPreferences: { offscreen: true, preload: PRELOAD, contextIsolation: false, nodeIntegration: false, sandbox: false, backgroundThrottling: false }
+  });
+  ndi.win.webContents.setFrameRate(Math.ceil(cfg.fps));
+  let fixed = 0;
+  ndi.win.webContents.on("paint", (_e, _dirty, image) => {
+    const sz = image.getSize();
+    if (!sz.width || !sz.height) return;
+    // масштаб экрана Windows (125 %, 150 %) меняет размер кадра — подгоняем окно, чтобы NDI шёл ровно в заданном разрешении
+    if ((sz.width !== cfg.w || sz.height !== cfg.h) && fixed < 3 && ndi.win && !ndi.win.isDestroyed()) {
+      fixed++;
+      const [cw, ch] = ndi.win.getContentSize();
+      ndi.win.setContentSize(Math.max(1, Math.round(cw * cfg.w / sz.width)), Math.max(1, Math.round(ch * cfg.h / sz.height)));
+      return;
+    }
+    let img = image;
+    if (sz.width !== cfg.w || sz.height !== cfg.h) img = image.resize({ width: cfg.w, height: cfg.h, quality: "good" });
+    const buf = img.toBitmap();
+    // альфа: цвет из окна домножен на альфу — NDI ждёт обычный цвет
+    if (cfg.alpha) for (let i = 0; i < buf.length; i += 4) { const a = buf[i + 3]; if (a && a < 255) { const k = 255 / a; buf[i] = Math.min(255, buf[i] * k); buf[i + 1] = Math.min(255, buf[i + 1] * k); buf[i + 2] = Math.min(255, buf[i + 2] * k); } }
+    ndi.frame = { w: cfg.w, h: cfg.h, buf };
+  });
+  ndi.win.loadFile(curIndex, { query: { out: "ndi", alpha: cfg.alpha ? "1" : "0" } });
+  const [N, D] = fpsRatio(cfg.fps);
+  // кадры уходят с постоянной частотой: NDI-приёмники любят ровный поток, даже если картинка стоит
+  ndi.timer = setInterval(async () => {
+    const f = ndi.frame;
+    if (!f || ndi.busy || !ndi.sender) return;
+    ndi.busy = true;
+    try {
+      await ndi.sender.video({ xres: f.w, yres: f.h, frameRateN: N, frameRateD: D, fourCC: lib.FOURCC_BGRA,
+        pictureAspectRatio: f.w / f.h, frameFormatType: lib.FORMAT_TYPE_PROGRESSIVE, lineStrideBytes: f.w * 4, data: f.buf });
+      ndi.frames++;
+    } catch (x) { /* пропускаем кадр */ }
+    ndi.busy = false;
+  }, 1000 / cfg.fps);
+  ndi.statusTimer = setInterval(() => {
+    if (!ndi.sender) return;
+    let conns = 0, name = cfg.name;
+    try { conns = ndi.sender.connections(); } catch (x) { /* */ }
+    try { name = ndi.sender.sourcename(); } catch (x) { /* */ }
+    toMain("tc-ndi-status", { on: true, name, connections: conns, w: cfg.w, h: cfg.h, fps: cfg.fps, frames: ndi.frames });
+  }, 1000);
+  return { ok: true };
+}
+function outTargets() { return [outWin, ndi.win].filter((w) => w && !w.isDestroyed()); }
+function reloadOutputs() {   // новая страница (обновление) — окна вывода тоже на неё
+  if (outWin && !outWin.isDestroyed()) outWin.loadFile(curIndex, { query: { out: "screen" } });
+  if (ndi.win && !ndi.win.isDestroyed()) ndi.win.loadFile(curIndex, { query: { out: "ndi", alpha: ndi.cfg && ndi.cfg.alpha ? "1" : "0" } });
+}
+ipcMain.handle("tc-displays", () => displaysForPage());
+ipcMain.handle("tc-out-open", (e, id) => openOutput(id));
+ipcMain.handle("tc-out-close", () => { if (outWin && !outWin.isDestroyed()) outWin.close(); return true; });
+ipcMain.handle("tc-out-state", () => ({ open: !!(outWin && !outWin.isDestroyed()), display: outDisplayId, ndi: !!ndi.sender }));
+ipcMain.on("tc-out-data", (e, d) => { for (const w of outTargets()) { try { w.webContents.send("tc-out-data", d); } catch (x) { /* закрыто */ } } });
+ipcMain.handle("tc-ndi-caps", () => { loadNdi(); return { ndi: !!ndiLib, error: ndiErr }; });
+ipcMain.handle("tc-ndi-start", (e, cfg) => startNdi(cfg || {}));
+ipcMain.handle("tc-ndi-stop", () => stopNdi().then(() => true));
+app.on("will-quit", () => { try { globalShortcut.unregisterAll(); } catch (x) { /* */ } });
+
 function createMain() {
   const { screen } = require("electron");
   const wa = screen.getPrimaryDisplay().workArea;
@@ -224,7 +355,8 @@ function createMain() {
     return { action: "deny" };
   });
   main.on("closed", () => { main = null; app.quit(); });
-  main.loadFile(pickIndex());
+  curIndex = pickIndex();
+  main.loadFile(curIndex);
   if (process.env.TC_SELFTEST) selftest(process.env.TC_SELFTEST);
 }
 
@@ -267,7 +399,23 @@ function selftest(dir) {
                    && got.some((p) => p.addr === "/composition/layers/1/video/opacity/values" && p.tags === ",f" && p.val === 0.5);
         rep.ltcOk = !!ltcOk; rep.oscOk = !!oscOk;
         rep.audioOk = !!(rep.audio && rep.audio.ok);   // блоки звука идут из звукового потока
-        rep.ok = rep.native === true && rep.ltcOk && rep.oscOk && (rep.audioOk || process.platform === "darwin");
+        // 5.3.0: вывод на экран и NDI — окно открывается, получает таймкод от главного окна
+        try {
+          const ds = displaysForPage(); rep.displays = ds.length;
+          const o = openOutput(ds[0].id); await wait(2500);
+          await js("tcOutSelfTest()");
+          await wait(800);
+          rep.outTc = outWin && !outWin.isDestroyed() ? await outWin.webContents.executeJavaScript("(document.getElementById('toTc')||{}).textContent||''", true) : "нет окна";
+          rep.outOk = !!(o && o.ok) && /^\d\d:\d\d:\d\d/.test(rep.outTc);
+          if (outWin && !outWin.isDestroyed()) outWin.close();
+          loadNdi(); rep.ndi = ndiLib ? "загружен" : ndiErr;
+          if (ndiLib) {
+            const r = await startNdi({ name: "TC Sync selftest", w: 640, h: 360, fps: 25 }); await wait(2500);
+            rep.ndiFrames = ndi.frames; rep.ndiOk = !!(r && r.ok) && ndi.frames > 0; if (!r.ok) rep.ndiError = r.error;
+            await stopNdi();
+          }
+        } catch (x) { rep.outError = String(x && x.stack || x); }
+        rep.ok = rep.native === true && rep.ltcOk && rep.oscOk && (rep.audioOk || process.platform === "darwin") && rep.outOk !== false && (!WIN || rep.ndiOk !== false);
       } catch (e) { rep.error = String(e && e.stack || e); }
       try { rx.close(); } catch (x) { /* закрыт */ }
       done();
@@ -378,7 +526,7 @@ ipcMain.handle("tc-ui-update", async (e, u) => {
   fs.mkdirSync(uiDir(), { recursive: true });
   const dst = path.join(uiDir(), "index.html");
   fs.writeFileSync(dst + ".tmp", txt); fs.renameSync(dst + ".tmp", dst);
-  setTimeout(() => { if (main) main.loadFile(dst); }, 400);
+  setTimeout(() => { curIndex = dst; if (main) main.loadFile(dst); reloadOutputs(); }, 400);
   return "ui";
 });
 ipcMain.handle("tc-update", async (e, u) => {
@@ -433,5 +581,12 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === "media" || perm === "clipboard-sanitized-write" || perm === "fullscreen");
   powerSaveBlocker.start("prevent-app-suspension");
   createMain();
+  const { screen } = require("electron");
+  screen.on("display-removed", (e, d) => {
+    if (outWin && !outWin.isDestroyed() && d.id === outDisplayId) outWin.close();
+    setTimeout(() => toMain("tc-displays-changed", { kind: "removed", label: d.label || "" }), 300);
+  });
+  screen.on("display-added", (e, d) => setTimeout(() => toMain("tc-displays-changed", { kind: "added", label: d.label || "" }), 300));
+  screen.on("display-metrics-changed", () => setTimeout(() => toMain("tc-displays-changed", { kind: "changed" }), 300));
 });
 app.on("window-all-closed", () => app.quit());
