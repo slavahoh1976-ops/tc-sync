@@ -430,6 +430,7 @@ kbd{font:12px "JetBrains Mono",monospace;border:1px solid var(--ln);border-radiu
 .to-root.alpha{background:transparent}
 .to-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:#000;color:#f0f0f0;font-family:Consolas,"JetBrains Mono",Menlo,"DejaVu Sans Mono",monospace}
 .to-root.alpha .to-stage{background:transparent}
+.to-title{font:800 64px "Segoe UI",Inter,Arial,sans-serif;color:#fff;white-space:nowrap;max-width:1800px;overflow:hidden;text-overflow:ellipsis;letter-spacing:.04em;margin-bottom:6px}
 .to-cap{font:800 46px "Segoe UI",Inter,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#9a9a9a;white-space:nowrap}
 .to-cap b{color:#fff}.to-cap b.run{color:#62d26a}.to-cap b.pause{color:#ffb347}.to-cap b.end{color:#ff5a5f}
 .to-big{font-weight:700;line-height:.9;white-space:nowrap;letter-spacing:-.01em;color:#62d26a;font-variant-numeric:tabular-nums}
@@ -472,7 +473,7 @@ html.outmode body>*:not(#tcOutRoot){display:none!important}
     return{tc:fmtTc(f,S,ff),left:left===null?'':fmtLen(left,S,ff),leftN:left,warn:left!==null&&left<=S.N*10&&m.st==='play',next:cue?cue.n:'',nextIn:cue?fmtLen(cue.left,S,false):'',
       endTc:S.end!=='cont'&&S.hi>S.lo?fmtTc(S.sp>0?S.hi:S.lo,S,ff):'',st:ST[m.st]||['',''],fps:m.lb+' fps',clock:clockStr(),date:dateStr()}}
   function mount(root,kind){root.classList.add('to-root');root.dataset.kind=kind||'preview';
-    root.innerHTML='<div class="to-stage"><div class="to-cap"></div><div class="to-big"></div><div class="to-mid"></div><div class="to-sub"></div><div class="to-clk"></div></div><div class="to-test"><b></b><i></i><span></span><em></em></div><div class="to-black"></div><div class="to-wait">нет связи с пультом</div>';
+    root.innerHTML='<div class="to-stage"><div class="to-title"></div><div class="to-cap"></div><div class="to-big"></div><div class="to-mid"></div><div class="to-sub"></div><div class="to-clk"></div></div><div class="to-test"><b></b><i></i><span></span><em></em></div><div class="to-black"></div><div class="to-wait">нет связи с пультом</div>';
     return root}
   function place(root,fit,rect){const st=root.querySelector('.to-stage');if(!st)return;const W=root.clientWidth||1,H=root.clientHeight||1;let sx,sy,x=0,y=0;
     if(fit==='exact'&&rect&&rect.w>0&&rect.h>0){const dpr=devicePixelRatio||1;sx=rect.w/dpr/SW;sy=rect.h/dpr/SH;x=(rect.x||0)/dpr;y=(rect.y||0)/dpr}
@@ -485,10 +486,12 @@ html.outmode body>*:not(#tcOutRoot){display:none!important}
     const show=c.show==='clock'?'clock':'tc';let capH='',bigT='',midT='',subH='',bigC='to-big c-'+(c.color||'green'),midC='to-mid';
     if(show==='clock'){capH='Время ПК';bigT=d.clock;subH=`<span class="dt">${esc(d.date)}</span>`}
     else{capH='Таймкод'+(d.st[0]?' · <b class="'+d.st[1]+'">'+d.st[0]+'</b>':'')+' · '+esc(d.fps);bigT=d.tc}
+    const ttl=String(c.title||'').trim(),te=q('.to-title');if(te.textContent!==ttl)te.textContent=ttl;te.style.display=ttl?'':'none';
+    if(kind!=='preview'&&kind!=='ndi'){const dt=(ttl?ttl+' — ':'')+'Окно режиссёра — Генератор таймкода';if(document.title!==dt)document.title=dt}
     if(c.cap===false)capH='';
     if(cap.innerHTML!==capH)cap.innerHTML=capH;cap.style.display=capH?'':'none';
     big.className=bigC;if(big.textContent!==bigT)big.textContent=bigT;
-    const rows=(capH?1:0)+(midT?1:0)+(subH?1:0);const maxH=rows>=2?440:rows===1?520:640;
+    const rows=(capH?1:0)+(midT?1:0)+(subH?1:0)+(ttl?1:0);const maxH=rows>=2?440:rows===1?520:640;
     big.style.fontSize=fitFont(bigT,1840,maxH)+'px';
     mid.className=midC;if(mid.textContent!==midT)mid.textContent=midT;mid.style.display=midT?'':'none';if(midT)mid.style.fontSize=fitFont(midT,1500,210)+'px';
     // шрифт на компьютере может быть шире расчётного — уменьшаем по настоящей ширине текста (как в TC Sync)
@@ -502,7 +505,7 @@ html.outmode body>*:not(#tcOutRoot){display:none!important}
   // окно вывода (экран / NDI / окно браузера): слушает пульт
   const Q=new URLSearchParams(location.search);if(Q.get('output')!=='1')return;
   window.__TCG_OUT=true;const kind=Q.get('ndi')==='1'?'ndi':(Q.get('popup')==='1'?'popup':'screen');
-  document.documentElement.classList.add('outmode');if(Q.get('alpha')==='1')document.documentElement.classList.add('alpha');document.title='Вывод — Генератор таймкода';
+  document.documentElement.classList.add('outmode');if(Q.get('alpha')==='1')document.documentElement.classList.add('alpha');document.title='Окно режиссёра — Генератор таймкода';
   addEventListener('DOMContentLoaded',()=>{const root=mount(document.createElement('div'),kind);root.id='tcOutRoot';root.style.cssText='position:fixed;inset:0;cursor:none';document.body.appendChild(root);
     let last=null,lastAt=0;
     try{const bc=new BroadcastChannel('vltc-out');bc.onmessage=e=>{if(e.data&&e.data.t==='s'){last=e.data;lastAt=Date.now();root.classList.remove('stale')}};bc.postMessage({t:'hello'});setInterval(()=>{if(!last||Date.now()-lastAt>1500)bc.postMessage({t:'hello'})},1000)}catch(e){}
@@ -599,7 +602,7 @@ class Gen{
 <script>
 if(!window.__TCG_OUT){
 const $=i=>document.getElementById(i);
-const APP_VERSION = "1.3.1";
+const APP_VERSION = "1.3.2";
 const APP_REPO="slavahoh1976-ops/tc-sync",FILE_BASE="TC-Generator",TAG_PREFIX="gen-v";
 const NATIVE=!!window.TCG_NATIVE;
 const WK=`\nclass P extends AudioWorkletProcessor{constructor(){super();this.g=new Gen(sampleRate,(q,t)=>this.port.postMessage([q,t]));this.port.onmessage=e=>this.g.set(e.data)}process(i,o){const c=o[0];if(c&&c[0])this.g.render(c[0],c[1],c[0].length,currentTime);return true}}\nregisterProcessor('ltc-gen',P);`;
@@ -972,7 +975,7 @@ $('scGo').onclick=async()=>{const N=window.TCG_NATIVE;
   b.disabled=false;b.textContent='Найти в сети'};
 
 /* ======================= ВЫВОД ДЛЯ РЕЖИССЁРА — как в Resolume TC Sync PRO: второй экран, окно браузера, NDI ======================= */
-const OUT_DEF={show:'tc',frames:true,cap:true,clock:true,color:'green',fitS:'contain',rectS:null,fitN:'contain',black:false,test:false};
+const OUT_DEF={show:'tc',title:'',frames:true,cap:true,clock:true,color:'green',fitS:'contain',rectS:null,fitN:'contain',black:false,test:false};
 const NDI_DEF={enabled:false,sourceName:'Генератор таймкода',width:1920,height:1080,fps:25,alpha:false,custom:false};
 let outCfg=merge(clone(OUT_DEF),ls.get('vltc.out2')||{});if(outCfg.show!=='clock')outCfg.show='tc';outCfg.black=false;outCfg.test=false;
 let ndiCfg=merge(clone(NDI_DEF),ls.get('vltc.ndi')||{});
@@ -1003,7 +1006,8 @@ async function renderOutMenu(){const m=$('outMenu');if(!outOpenNow())return;cons
     '<label class="op-ck" title="Кадры в конце таймкода (:КК)"><input type="checkbox" data-ck="frames" '+(c.frames?'checked':'')+'> Кадры</label>'+
     '<label class="op-ck" title="Строка сверху: «Таймкод · ПУСК · 25 fps»"><input type="checkbox" data-ck="cap" '+(c.cap?'checked':'')+'> Подпись</label>'+
     (c.show!=='clock'?'<label class="op-ck" title="Строка внизу: время ПК, день недели и дата"><input type="checkbox" data-ck="clock" '+(c.clock?'checked':'')+'> Время и дата</label>':'')+
-    '</div><div class="op-row"><span class="op-note" style="margin:0">Цвет</span><div class="grow" data-k="color">'+seg(OUT_COLORS,c.color)+'</div></div>'+
+    '</div><div class="op-row"><label class="op-f" style="flex:1"><span>Надпись в окне режиссёра</span><input type="text" data-title="1" maxlength="60" placeholder="например: РЕЖИССЁР · СЦЕНА 1" value="'+esc(c.title||'')+'"></label></div>'+
+    '<div class="op-row"><span class="op-note" style="margin:0">Цвет</span><div class="grow" data-k="color">'+seg(OUT_COLORS,c.color)+'</div></div>'+
     '<div class="op-h">Так увидит режиссёр</div><div class="op-prev" id="outPrev"></div>';
   if(NOUT){let ds=[];try{ds=await window.TCG_NATIVE.displays()}catch(e){}
     h+='<div class="op-h">Дисплеи — подключено '+ds.length+'</div>';
@@ -1049,7 +1053,8 @@ $('outMenu').addEventListener('click',async e=>{const b=e.target.closest('button
     case'rectfull':outSet(()=>{outCfg.rectS={x:0,y:0,w:OUT.info?OUT.info.w:1920,h:OUT.info?OUT.info.h:1080}});break;
     case'black':outSet(()=>{outCfg.black=!outCfg.black});break;case'test':outSet(()=>{outCfg.test=!outCfg.test});break;
     case'scroff':closeOut();break;case'ndi':ndiCfg.enabled=!ndiCfg.enabled;saveOut();ndiPush();renderOutMenu();break}});
-$('outMenu').addEventListener('change',e=>{const t=e.target;
+$('outMenu').addEventListener('input',e=>{const t=e.target;if(t.dataset.title){outCfg.title=t.value;saveOut()}});
+$('outMenu').addEventListener('change',e=>{const t=e.target;if(t.dataset.title)return;
   if(t.dataset.ck){outSet(()=>{outCfg[t.dataset.ck]=t.checked});return}
   if(t.dataset.rect){const r=outCfg.rectS||(outCfg.rectS={x:0,y:0,w:1920,h:1080});r[t.dataset.rect]=Math.round(+t.value||0);if((t.dataset.rect==='w'||t.dataset.rect==='h')&&r[t.dataset.rect]<1)r[t.dataset.rect]=1;saveOut();return}
   const k=t.dataset.ndi;if(!k)return;const n=ndiCfg;

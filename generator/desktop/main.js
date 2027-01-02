@@ -130,7 +130,7 @@ function openOutput(displayId) {
     x: b.x, y: b.y, width: b.width, height: b.height, show: false, frame: false, resizable: false, movable: false,
     minimizable: false, maximizable: false, fullscreenable: false, hasShadow: false, enableLargerThanScreen: true,
     skipTaskbar: !toSelf, focusable: toSelf, alwaysOnTop: !toSelf,
-    backgroundColor: "#000000", title: "Видеовыход — " + APP_TITLE,
+    backgroundColor: "#000000", title: "Окно режиссёра — " + APP_TITLE,
     webPreferences: { preload: PRELOAD, contextIsolation: false, nodeIntegration: false, sandbox: false, spellcheck: false, backgroundThrottling: false }
   });
   out = win; outDisp = d.id;
