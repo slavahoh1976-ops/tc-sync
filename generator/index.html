@@ -482,17 +482,13 @@ html.outmode body>*:not(#tcOutRoot){display:none!important}
   function render(root,m){if(!m||!root)return;const c=m.out||{},d=data(m),kind=root.dataset.kind;
     root.classList.toggle('black',!!c.black);root.classList.toggle('test',!!c.test&&kind!=='preview');root.classList.toggle('alpha',kind==='ndi'&&/[?&]alpha=1/.test(location.search));
     const q=s=>root.querySelector(s),cap=q('.to-cap'),big=q('.to-big'),mid=q('.to-mid'),sub=q('.to-sub');
-    const show=c.show||'tc';let capH='',bigT='',midT='',subH='',bigC='to-big c-'+(c.color||'green'),midC='to-mid';
-    const srcCap='Таймкод'+(d.st[0]?' · <b class="'+d.st[1]+'">'+d.st[0]+'</b>':'')+' · '+esc(d.fps);
-    const nextLine=d.next?`<span class="k">Следующая метка:</span> ${esc(d.next)} <span class="k">через</span> <span class="t">${esc(d.nextIn)}</span>`:(d.left?`<span class="k">До конца:</span> <span class="t">${esc(d.left)}</span>`:'<span class="k">Нет меток</span>');
-    if(show==='cd'){capH='До конца';bigT=d.left||'--:--:--'+(c.frames!==false?':--':'');bigC='to-big cd'+(d.warn?' warn':'');subH=d.endTc?`<span class="k">Конец в</span> <span class="t">${esc(d.endTc)}</span>`:'<span class="k">Конец не задан — поставьте «Конец» в генераторе</span>'}
-    else if(show==='both'){capH=srcCap;bigT=d.tc;midT=d.left?'−'+d.left:'';midC='to-mid'+(d.warn?' warn':'');subH=c.next!==false?(d.next?`<span class="k">Следующая метка:</span> ${esc(d.next)} <span class="k">через</span> <span class="t">${esc(d.nextIn)}</span>`:'<span class="k">Нет меток впереди</span>'):''}
-    else if(show==='clock'){capH='Время ПК';bigT=d.clock;subH=`<span class="dt">${esc(d.date)}</span>`}
-    else{capH=srcCap;bigT=d.tc;subH=c.next!==false?nextLine:''}
+    const show=c.show==='clock'?'clock':'tc';let capH='',bigT='',midT='',subH='',bigC='to-big c-'+(c.color||'green'),midC='to-mid';
+    if(show==='clock'){capH='Время ПК';bigT=d.clock;subH=`<span class="dt">${esc(d.date)}</span>`}
+    else{capH='Таймкод'+(d.st[0]?' · <b class="'+d.st[1]+'">'+d.st[0]+'</b>':'')+' · '+esc(d.fps);bigT=d.tc}
     if(c.cap===false)capH='';
     if(cap.innerHTML!==capH)cap.innerHTML=capH;cap.style.display=capH?'':'none';
     big.className=bigC;if(big.textContent!==bigT)big.textContent=bigT;
-    const rows=(capH?1:0)+(midT?1:0)+(subH?1:0);const maxH=show==='both'?330:rows>=2?440:rows===1?520:640;
+    const rows=(capH?1:0)+(midT?1:0)+(subH?1:0);const maxH=rows>=2?440:rows===1?520:640;
     big.style.fontSize=fitFont(bigT,1840,maxH)+'px';
     mid.className=midC;if(mid.textContent!==midT)mid.textContent=midT;mid.style.display=midT?'':'none';if(midT)mid.style.fontSize=fitFont(midT,1500,210)+'px';
     // шрифт на компьютере может быть шире расчётного — уменьшаем по настоящей ширине текста (как в TC Sync)
@@ -603,7 +599,7 @@ class Gen{
 <script>
 if(!window.__TCG_OUT){
 const $=i=>document.getElementById(i);
-const APP_VERSION = "1.3.0";
+const APP_VERSION = "1.3.1";
 const APP_REPO="slavahoh1976-ops/tc-sync",FILE_BASE="TC-Generator",TAG_PREFIX="gen-v";
 const NATIVE=!!window.TCG_NATIVE;
 const WK=`\nclass P extends AudioWorkletProcessor{constructor(){super();this.g=new Gen(sampleRate,(q,t)=>this.port.postMessage([q,t]));this.port.onmessage=e=>this.g.set(e.data)}process(i,o){const c=o[0];if(c&&c[0])this.g.render(c[0],c[1],c[0].length,currentTime);return true}}\nregisterProcessor('ltc-gen',P);`;
@@ -976,14 +972,14 @@ $('scGo').onclick=async()=>{const N=window.TCG_NATIVE;
   b.disabled=false;b.textContent='Найти в сети'};
 
 /* ======================= ВЫВОД ДЛЯ РЕЖИССЁРА — как в Resolume TC Sync PRO: второй экран, окно браузера, NDI ======================= */
-const OUT_DEF={show:'tc',frames:true,cap:true,clock:true,next:true,color:'green',fitS:'contain',rectS:null,fitN:'contain',black:false,test:false};
+const OUT_DEF={show:'tc',frames:true,cap:true,clock:true,color:'green',fitS:'contain',rectS:null,fitN:'contain',black:false,test:false};
 const NDI_DEF={enabled:false,sourceName:'Генератор таймкода',width:1920,height:1080,fps:25,alpha:false,custom:false};
-let outCfg=merge(clone(OUT_DEF),ls.get('vltc.out2')||{});outCfg.black=false;outCfg.test=false;
+let outCfg=merge(clone(OUT_DEF),ls.get('vltc.out2')||{});if(outCfg.show!=='clock')outCfg.show='tc';outCfg.black=false;outCfg.test=false;
 let ndiCfg=merge(clone(NDI_DEF),ls.get('vltc.ndi')||{});
 const NOUT=NATIVE&&!!(window.TCG_NATIVE&&window.TCG_NATIVE.displays);
 const OUT={open:false,display:null,info:null,win:null};
 let ndiStats=null,ndiPushTimer=null,ndiConnWas=0,outPrevRoot=null,outPrevRaf=0;
-const OUT_SHOW=[['tc','⏱ Таймкод'],['cd','⏳ До конца'],['both','⏱ Таймкод + отсчёт'],['clock','🕑 Время ПК']];
+const OUT_SHOW=[['tc','⏱ Таймкод'],['clock','🕑 Время ПК']];
 const OUT_COLORS=[['green','Зелёный'],['white','Белый'],['yellow','Жёлтый'],['red','Красный']];
 const OUT_FITS=[['contain','Вписать'],['cover','Заполнить'],['fill','Растянуть'],['exact','Точно']];
 const NDI_SIZES=['1280x720','1920x1080','2560x1440','3840x2160','1080x1920'],NDI_FPS=[24,25,29.97,30,50,59.94,60];
@@ -1007,8 +1003,7 @@ async function renderOutMenu(){const m=$('outMenu');if(!outOpenNow())return;cons
     '<label class="op-ck" title="Кадры в конце таймкода (:КК)"><input type="checkbox" data-ck="frames" '+(c.frames?'checked':'')+'> Кадры</label>'+
     '<label class="op-ck" title="Строка сверху: «Таймкод · ПУСК · 25 fps»"><input type="checkbox" data-ck="cap" '+(c.cap?'checked':'')+'> Подпись</label>'+
     (c.show!=='clock'?'<label class="op-ck" title="Строка внизу: время ПК, день недели и дата"><input type="checkbox" data-ck="clock" '+(c.clock?'checked':'')+'> Время и дата</label>':'')+
-    (c.show==='tc'||c.show==='both'?'<label class="op-ck" title="Строка внизу: следующая метка и сколько до неё"><input type="checkbox" data-ck="next" '+(c.next?'checked':'')+'> Следующая метка</label>':'')+'</div>'+
-    (c.show==='cd'?'':'<div class="op-row"><span class="op-note" style="margin:0">Цвет</span><div class="grow" data-k="color">'+seg(OUT_COLORS,c.color)+'</div></div>')+
+    '</div><div class="op-row"><span class="op-note" style="margin:0">Цвет</span><div class="grow" data-k="color">'+seg(OUT_COLORS,c.color)+'</div></div>'+
     '<div class="op-h">Так увидит режиссёр</div><div class="op-prev" id="outPrev"></div>';
   if(NOUT){let ds=[];try{ds=await window.TCG_NATIVE.displays()}catch(e){}
     h+='<div class="op-h">Дисплеи — подключено '+ds.length+'</div>';
