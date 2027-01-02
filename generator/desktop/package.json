@@ -34,7 +34,8 @@
       "scan.js",
       "web/**",
       "build/icon.png",
-      "package.json"
+      "package.json",
+      "native/ndi/**"
     ],
     "win": {
       "icon": "build/icon.ico",
@@ -94,7 +95,11 @@
       "darkModeSupport": true,
       "extendInfo": {
         "NSHighResolutionCapable": true
-      }
-    }
+      },
+      "x64ArchFiles": "**/native/ndi/**"
+    },
+    "asarUnpack": [
+      "native/**"
+    ]
   }
 }
