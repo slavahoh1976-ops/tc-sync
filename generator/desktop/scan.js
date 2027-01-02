@@ -40,13 +40,16 @@ function probeResolume(ip, port, ms) {
 }
 
 async function scanResolume(nets, port) {
-  const ips = new Set(["127.0.0.1"]);
+  // свой компьютер — отдельно и с запасом по времени (на загруженном компьютере Resolume отвечает не сразу)
+  const self = probeResolume("127.0.0.1", port, 2500);
+  const ips = new Set();
   for (const n of nets) for (let i = 1; i < 255; i++) ips.add(n.net24 + "." + i);
   const all = [...ips], found = [];
   let k = 0;
   const worker = async () => { while (k < all.length) { const r = await probeResolume(all[k++], port, 700); if (r) found.push(r); } };
   await Promise.all(Array.from({ length: 96 }, worker));
-  return { found, checked: all.length };
+  const me = await self; if (me) found.unshift(me);
+  return { found, checked: all.length + 1 };
 }
 
 function artPoll() {
