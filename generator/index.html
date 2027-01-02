@@ -602,7 +602,7 @@ class Gen{
 <script>
 if(!window.__TCG_OUT){
 const $=i=>document.getElementById(i);
-const APP_VERSION = "1.3.2";
+const APP_VERSION = "1.3.3";
 const APP_REPO="slavahoh1976-ops/tc-sync",FILE_BASE="TC-Generator",TAG_PREFIX="gen-v";
 const NATIVE=!!window.TCG_NATIVE;
 const WK=`\nclass P extends AudioWorkletProcessor{constructor(){super();this.g=new Gen(sampleRate,(q,t)=>this.port.postMessage([q,t]));this.port.onmessage=e=>this.g.set(e.data)}process(i,o){const c=o[0];if(c&&c[0])this.g.render(c[0],c[1],c[0].length,currentTime);return true}}\nregisterProcessor('ltc-gen',P);`;
@@ -977,7 +977,7 @@ $('scGo').onclick=async()=>{const N=window.TCG_NATIVE;
 /* ======================= ВЫВОД ДЛЯ РЕЖИССЁРА — как в Resolume TC Sync PRO: второй экран, окно браузера, NDI ======================= */
 const OUT_DEF={show:'tc',title:'',frames:true,cap:true,clock:true,color:'green',fitS:'contain',rectS:null,fitN:'contain',black:false,test:false};
 const NDI_DEF={enabled:false,sourceName:'Генератор таймкода',width:1920,height:1080,fps:25,alpha:false,custom:false};
-let outCfg=merge(clone(OUT_DEF),ls.get('vltc.out2')||{});if(outCfg.show!=='clock')outCfg.show='tc';outCfg.black=false;outCfg.test=false;
+let outCfg=merge(clone(OUT_DEF),ls.get('vltc.out2')||{});outCfg.title='';if(outCfg.show!=='clock')outCfg.show='tc';outCfg.black=false;outCfg.test=false;
 let ndiCfg=merge(clone(NDI_DEF),ls.get('vltc.ndi')||{});
 const NOUT=NATIVE&&!!(window.TCG_NATIVE&&window.TCG_NATIVE.displays);
 const OUT={open:false,display:null,info:null,win:null};
@@ -1006,9 +1006,8 @@ async function renderOutMenu(){const m=$('outMenu');if(!outOpenNow())return;cons
     '<label class="op-ck" title="Кадры в конце таймкода (:КК)"><input type="checkbox" data-ck="frames" '+(c.frames?'checked':'')+'> Кадры</label>'+
     '<label class="op-ck" title="Строка сверху: «Таймкод · ПУСК · 25 fps»"><input type="checkbox" data-ck="cap" '+(c.cap?'checked':'')+'> Подпись</label>'+
     (c.show!=='clock'?'<label class="op-ck" title="Строка внизу: время ПК, день недели и дата"><input type="checkbox" data-ck="clock" '+(c.clock?'checked':'')+'> Время и дата</label>':'')+
-    '</div><div class="op-row"><label class="op-f" style="flex:1"><span>Надпись в окне режиссёра</span><input type="text" data-title="1" maxlength="60" placeholder="например: РЕЖИССЁР · СЦЕНА 1" value="'+esc(c.title||'')+'"></label></div>'+
-    '<div class="op-row"><span class="op-note" style="margin:0">Цвет</span><div class="grow" data-k="color">'+seg(OUT_COLORS,c.color)+'</div></div>'+
-    '<div class="op-h">Так увидит режиссёр</div><div class="op-prev" id="outPrev"></div>';
+    '</div><div class="op-row"><span class="op-note" style="margin:0">Цвет</span><div class="grow" data-k="color">'+seg(OUT_COLORS,c.color)+'</div></div>'+
+    '<div class="op-h">Окно режиссёра</div><div class="op-prev" id="outPrev"></div>';
   if(NOUT){let ds=[];try{ds=await window.TCG_NATIVE.displays()}catch(e){}
     h+='<div class="op-h">Дисплеи — подключено '+ds.length+'</div>';
     ds.forEach(d=>{const on=OUT.open&&OUT.display===d.id;
@@ -1053,7 +1052,6 @@ $('outMenu').addEventListener('click',async e=>{const b=e.target.closest('button
     case'rectfull':outSet(()=>{outCfg.rectS={x:0,y:0,w:OUT.info?OUT.info.w:1920,h:OUT.info?OUT.info.h:1080}});break;
     case'black':outSet(()=>{outCfg.black=!outCfg.black});break;case'test':outSet(()=>{outCfg.test=!outCfg.test});break;
     case'scroff':closeOut();break;case'ndi':ndiCfg.enabled=!ndiCfg.enabled;saveOut();ndiPush();renderOutMenu();break}});
-$('outMenu').addEventListener('input',e=>{const t=e.target;if(t.dataset.title){outCfg.title=t.value;saveOut()}});
 $('outMenu').addEventListener('change',e=>{const t=e.target;if(t.dataset.title)return;
   if(t.dataset.ck){outSet(()=>{outCfg[t.dataset.ck]=t.checked});return}
   if(t.dataset.rect){const r=outCfg.rectS||(outCfg.rectS={x:0,y:0,w:1920,h:1080});r[t.dataset.rect]=Math.round(+t.value||0);if((t.dataset.rect==='w'||t.dataset.rect==='h')&&r[t.dataset.rect]<1)r[t.dataset.rect]=1;saveOut();return}
