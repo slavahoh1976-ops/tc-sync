@@ -357,7 +357,7 @@ function selftest(dir) {
         rep.streamOk = an.length >= 25 && rep.stream.rising && fr[fr.length - 1] > fr[0];
         rep.updateKind = updateKind();
         // экран режиссёра: меню видит дисплеи, выход встаёт ровно на дисплей 1 и показывает таймкод (не пульт), затемнение доходит
-        rep.menuDisplays = await js("(async () => { document.getElementById('outBtn').click(); await new Promise(r => setTimeout(r, 900)); const n = document.querySelectorAll('#outMenu .disp').length; document.getElementById('outBtn').click(); return n; })()");
+        rep.menuDisplays = await js("(async () => { document.getElementById('outBtn').click(); await new Promise(r => setTimeout(r, 900)); const n = document.querySelectorAll('#outMenu .op-disp').length; document.getElementById('outBtn').click(); return n; })()");
         const d0 = screen.getAllDisplays()[0];
         rep.openResult = await js(`window.TCG_NATIVE.openOutput(${JSON.stringify(String(d0.id))})`);
         await wait(3500);
@@ -365,7 +365,7 @@ function selftest(dir) {
         rep.output = out && !out.isDestroyed() ? { visible: out.isVisible(), bounds: out.getBounds(), display: d0.bounds } : null;
         rep.outputOnDisplay = !!(rep.output && rep.output.visible && near(rep.output.bounds, d0.bounds));
         const oj = (c) => out && !out.isDestroyed() ? out.webContents.executeJavaScript(c, true) : Promise.resolve(null);
-        rep.outputTc = await oj("document.getElementById('oFrame').innerText.trim()");
+        rep.outputTc = await oj("(document.querySelector('#tcOutRoot .to-big') || {}).textContent || ''");
         rep.outputShowsPanel = await oj("getComputedStyle(document.querySelector('header')).display !== 'none'");
         rep.outLabel = await js("document.getElementById('outLabel').textContent");
         closeOutput();

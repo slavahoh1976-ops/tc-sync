@@ -230,9 +230,17 @@ jobs:
         run: |
           tag="gen-v$VER"
           gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "$tag" files/* \
+          gh release create "$tag" \
             --title "Генератор таймкода $VER — Windows и Mac" \
             --notes "**Windows 10/11 (x64):** TC-Generator-Setup-$VER.exe — установщик (без прав администратора); TC-Generator-Portable-$VER.exe — без установки.
           **Mac (macOS 10.14 Mojave и новее, Intel и Apple Silicon):** TC-Generator-Mac-$VER.dmg — откройте и перетащите в «Программы»; первый запуск: правый клик → «Открыть» → «Открыть». То же архивом — TC-Generator-Mac-$VER.zip.
           **Браузер:** TC-Generator-Web-$VER.html (Art-Net и OSC из браузера — через tc-bridge.js). Сборка ${{ github.run_number }}." \
-            --target "$GITHUB_SHA" --latest=false
+            --target "$GITHUB_SHA" --draft
+          # файлы — по одному, с повторами: большой DMG иногда обрывается по таймауту GitHub (HTTP 408)
+          for f in files/*; do
+            for i in 1 2 3 4 5; do gh release upload "$tag" "$f" --clobber && break; echo "::warning::$(basename "$f"): попытка $i не удалась, повторяю"; sleep 15; done
+          done
+          n=$(gh release view "$tag" --json assets -q '.assets|length'); echo "Файлов в выпуске: $n из $(ls files | wc -l)"
+          [ "$n" -ge "$(ls files | wc -l)" ] || { echo "::error::загрузились не все файлы"; exit 1; }
+          # открыть выпуск только когда все файлы на месте (программы не увидят его раньше)
+          gh release edit "$tag" --draft=false --latest=false
